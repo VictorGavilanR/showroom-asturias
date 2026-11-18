@@ -60,7 +60,7 @@ const AERIAL_FIT_QUERY = '(orientation: portrait), (max-height: 500px)'
 /**
  * Viewport area left free by the open floor panel: from md up, left of the panel (its
  * wrapper also spans the toolbar-free band); on landscape phones, left of the full-height
- * panel and below the toolbar; below md, above the floor strip and sheet.
+ * panel and below the toolbar; below md, none (the sheet covers the whole screen).
  */
 function measureFocusArea(panel: HTMLElement): FocusArea {
   const rect = panel.getBoundingClientRect()
@@ -78,14 +78,8 @@ function measureFocusArea(panel: HTMLElement): FocusArea {
   if (window.matchMedia(SIDE_PANEL_QUERY).matches) {
     return { left: 0, top: rect.top, right: rect.left, bottom: rect.bottom }
   }
-  return {
-    left: 0,
-    top: remToPx(MOBILE_TOP_CLEARANCE),
-    right: window.innerWidth,
-    bottom: rect.top,
-    minScale: 0,
-    isCompact: true,
-  }
+  // Portrait phones: the sheet covers the render, which only shows blurred behind it.
+  return { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight, isCovered: true }
 }
 
 /**
@@ -319,7 +313,8 @@ export function HomePage() {
         <div
           ref={floorPanelRef}
           className={cn(
-            'absolute inset-x-0 bottom-0 z-40 flex max-h-[calc(62svh+4rem)] flex-col gap-2 md:inset-x-auto md:top-20 md:right-[calc(max(1rem,env(safe-area-inset-right))+3.75rem)] md:bottom-24 md:max-h-none md:w-[380px] short:inset-x-auto short:top-20 short:right-[calc(max(1rem,env(safe-area-inset-right))+3.75rem)] short:safe-bottom-3 short:max-h-none short:w-[min(22.5rem,45vw)]',
+            // Below md: from just under the toolbar (safe top + 3rem buttons + gap) to the bottom.
+            'absolute inset-x-0 top-[calc(max(1rem,env(safe-area-inset-top))+3.75rem)] bottom-0 z-40 flex flex-col gap-2 md:inset-x-auto md:top-20 md:right-[calc(max(1rem,env(safe-area-inset-right))+3.75rem)] md:bottom-24 md:w-[380px] short:inset-x-auto short:top-20 short:right-[calc(max(1rem,env(safe-area-inset-right))+3.75rem)] short:safe-bottom-3 short:w-[min(22.5rem,45vw)]',
             controlsVisibility(isCinematicPlaying),
           )}
           inert={isCinematicPlaying}
