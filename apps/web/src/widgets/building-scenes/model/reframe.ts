@@ -16,6 +16,11 @@ export type FocusArea = {
    * width and centres the selected floor instead of fitting the whole building.
    */
   isCompact?: boolean
+  /**
+   * The panel covers the whole screen (portrait phones): the render is not reframed and
+   * only shows blurred and darkened around the panel.
+   */
+  isCovered?: boolean
 }
 
 /** Untransformed size and position of the scenes layer and of its 16:9 stages, in px. */

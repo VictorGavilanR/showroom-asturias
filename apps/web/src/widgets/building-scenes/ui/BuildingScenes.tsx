@@ -134,6 +134,13 @@ const VIGNETTE_FEATHER = 56
  * feathered rectangular edge, so the render inside the area stays sharp.
  */
 function vignetteStyle(area: FocusArea, layout: ScenesLayout): CSSProperties {
+  const frost: CSSProperties = {
+    background: 'color-mix(in oklab, var(--brand-primary) 40%, transparent)',
+    backdropFilter: 'blur(18px) saturate(120%)',
+    WebkitBackdropFilter: 'blur(18px) saturate(120%)',
+  }
+  // A covering panel leaves no sharp area: the whole screen is frosted.
+  if (area.isCovered) return frost
   const left = area.left - layout.left
   const right = area.right - layout.left
   const top = area.top - layout.top
@@ -144,13 +151,7 @@ function vignetteStyle(area: FocusArea, layout: ScenesLayout): CSSProperties {
     `linear-gradient(to right, black ${left}px, transparent ${left + f}px, transparent ${right - f}px, black ${right}px)`,
     `linear-gradient(to bottom, black ${top}px, transparent ${top + f}px, transparent ${bottom - f}px, black ${bottom}px)`,
   ].join(', ')
-  return {
-    background: 'color-mix(in oklab, var(--brand-primary) 40%, transparent)',
-    maskImage: mask,
-    WebkitMaskImage: mask,
-    backdropFilter: 'blur(18px) saturate(120%)',
-    WebkitBackdropFilter: 'blur(18px) saturate(120%)',
-  }
+  return { ...frost, maskImage: mask, WebkitMaskImage: mask }
 }
 
 /** Imperative API, called from user events (clicks), so videos start within the gesture. */
@@ -363,7 +364,8 @@ export function BuildingScenes({
 
   const reframeOf = (id: TransitionId): Reframe => {
     const area = areaOf(id)
-    if (!area || !layout) return IDENTITY_REFRAME
+    // A covering panel hides the render, so it stays in place.
+    if (!area || area.isCovered || !layout) return IDENTITY_REFRAME
     const transition = sceneTransitions[id]
     const selectedFloor = floorSelection?.selectedFloor
     // Phones with a floor open: the facade fills the width, centred on the selected floor.
@@ -533,6 +535,8 @@ export function BuildingScenes({
           style={vignetteStyle(vignetteArea, layout)}
           className={cn(
             'pointer-events-none absolute inset-0 z-15 transition-opacity duration-700 ease-out',
+            // Behind a covering panel, taps on the frosted render must not pick a floor.
+            isVignetteVisible && focusArea?.isCovered && 'pointer-events-auto',
             // Lighter without the panel: it only frames the fitted render.
             isVignetteVisible ? (focusArea ? 'opacity-100' : 'opacity-60') : 'opacity-0',
           )}
