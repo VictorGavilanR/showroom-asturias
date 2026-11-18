@@ -96,7 +96,7 @@ export function TourMap({
         aria-expanded={isOpen}
         aria-controls={panelId}
         onClick={() => setIsOpen((current) => !current)}
-        className="glass pointer-events-auto rounded-full px-4 py-2.5 text-[0.65rem] font-semibold tracking-[0.22em] uppercase md:hidden"
+        className="glass pointer-events-auto min-h-11 rounded-full px-4 text-xs font-semibold tracking-[0.22em] uppercase md:hidden"
       >
         Plano
       </button>
@@ -105,7 +105,7 @@ export function TourMap({
         id={panelId}
         aria-label={`Plano de la tipología ${plan.typologyId}`}
         className={cn(
-          'glass pointer-events-auto w-[min(280px,calc(100vw-2rem))] rounded-2xl p-2',
+          'glass pointer-events-auto w-[min(280px,100%)] rounded-2xl p-2',
           isOpen ? 'block' : 'hidden md:block',
         )}
       >
@@ -173,7 +173,8 @@ export function TourMap({
                     disabled={!isAccessible}
                     onClick={() => onSelect(scene.id)}
                     className={cn(
-                      'group absolute -top-3 -left-3 size-6 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-[#121830]',
+                      // The pseudo-element widens the hit area to 44px without changing the dot size.
+                      "group absolute -top-3 -left-3 size-6 rounded-full outline-none before:absolute before:-inset-2.5 before:rounded-full before:content-[''] focus-visible:ring-2 focus-visible:ring-[#121830]",
                       isAccessible ? 'cursor-pointer' : 'cursor-default',
                     )}
                   >

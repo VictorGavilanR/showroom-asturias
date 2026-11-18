@@ -22,10 +22,31 @@ type FloorHotspotsProps = FloorSelection & {
 /** Smooth ease-out used by every floor highlight transition. */
 const EASE_OUT = 'ease-[cubic-bezier(0.22,1,0.36,1)]'
 
+/** Minimum distance between the floor tag and the viewport edges, in px. */
+const TAG_VIEWPORT_MARGIN = 12
+/** Gap between the anchor and the tag when it flips to the left side, in px. */
+const TAG_FLIP_GAP = 12
+
+/**
+ * Keeps the floor tag on screen: when it would overflow the right edge it flips to the
+ * left of its anchor, clamped inside the viewport. Measured once per mount (the tag is
+ * keyed by floor); the shift is converted back to local px because the stage is scaled.
+ */
+function keepTagInViewport(tag: HTMLSpanElement | null) {
+  if (!tag) return
+  const rect = tag.getBoundingClientRect()
+  const maxRight = window.innerWidth - TAG_VIEWPORT_MARGIN
+  if (rect.right <= maxRight) return
+  const flippedLeft = rect.left - rect.width - TAG_FLIP_GAP
+  const left = Math.max(TAG_VIEWPORT_MARGIN, Math.min(flippedLeft, maxRight - rect.width))
+  const scale = tag.offsetWidth > 0 ? rect.width / tag.offsetWidth : 1
+  tag.style.translate = `${(left - rect.left) / scale}px -50%`
+}
+
 /**
  * Clickable floor polygons over the front render.
- * - Hover: light tint, thin outline and a tag beside the building.
- * - Selection: stronger tint and a scrim that dims everything except that floor.
+ * - Hover (mouse only): light tint, thin outline and a tag beside the building.
+ * - Selection (click or tap): stronger tint and a scrim that dims everything except that floor.
  * Keyboard users select floors from the floor list instead, so the polygons are
  * pointer-only and hidden from assistive tech.
  */
@@ -79,7 +100,9 @@ export function FloorHotspots({
               key={floor}
               points={floorHotspots[floor]}
               onClick={() => onSelect(floor)}
-              onPointerEnter={() => onHover(floor)}
+              onPointerEnter={(event) => {
+                if (event.pointerType === 'mouse') onHover(floor)
+              }}
               onPointerLeave={() => onHover(null)}
               vectorEffect="non-scaling-stroke"
               strokeLinejoin="round"
@@ -101,6 +124,7 @@ export function FloorHotspots({
       {anchor && taggedFloor && (
         <span
           key={taggedFloor}
+          ref={keepTagInViewport}
           style={{ left: `${anchor.left}%`, top: `${anchor.top}%` }}
           className={cn(
             'glass glass-strong absolute -translate-y-1/2 animate-in rounded-full px-3 py-1 text-xs font-medium tracking-wider whitespace-nowrap text-foreground duration-350 fade-in',

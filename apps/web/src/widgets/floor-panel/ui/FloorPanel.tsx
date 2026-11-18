@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { type PointerEvent as ReactPointerEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 
 import { type FloorNumber, floorLabel } from '@/entities/floor'
@@ -27,6 +27,15 @@ const bedroomFilters: { id: BedroomFilter; label: string }[] = [
 ]
 
 const statuses: UnitStatus[] = ['available', 'reserved', 'sold']
+
+/** From this width up the panel is a side panel, not a draggable bottom sheet (Tailwind `md`). */
+const SIDE_PANEL_QUERY = '(min-width: 48rem)'
+/** Drag distance (px) past which releasing the sheet closes it. */
+const CLOSE_DISTANCE = 100
+/** Release speed (px/ms) past which a short flick also closes the sheet. */
+const CLOSE_VELOCITY = 0.5
+
+type DragStart = { pointerId: number; y: number; time: number }
 
 type FloorPanelProps = {
   floor: FloorNumber
@@ -68,6 +77,40 @@ export function FloorPanel({ floor, onClose, onOpenTour, className }: FloorPanel
     return () => document.removeEventListener('pointerdown', handlePointerDown)
   }, [])
 
+  const [dragOffset, setDragOffset] = useState(0)
+  const [isDragging, setIsDragging] = useState(false)
+  const dragStartRef = useRef<DragStart | null>(null)
+
+  /** Mobile bottom sheet: drag the handle/header down to close it. */
+  const handleDragStart = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (window.matchMedia(SIDE_PANEL_QUERY).matches) return
+    if (event.pointerType === 'mouse' && event.button !== 0) return
+    if (event.target instanceof Element && event.target.closest('button')) return
+    event.currentTarget.setPointerCapture(event.pointerId)
+    dragStartRef.current = { pointerId: event.pointerId, y: event.clientY, time: event.timeStamp }
+    setIsDragging(true)
+  }
+
+  const handleDragMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const start = dragStartRef.current
+    if (!start || start.pointerId !== event.pointerId) return
+    setDragOffset(Math.max(0, event.clientY - start.y))
+  }
+
+  const handleDragEnd = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const start = dragStartRef.current
+    if (!start || start.pointerId !== event.pointerId) return
+    dragStartRef.current = null
+    setIsDragging(false)
+    const distance = Math.max(0, event.clientY - start.y)
+    const velocity = distance / Math.max(1, event.timeStamp - start.time)
+    if (event.type === 'pointerup' && (distance > CLOSE_DISTANCE || velocity > CLOSE_VELOCITY)) {
+      onClose()
+      return
+    }
+    setDragOffset(0)
+  }
+
   /** Switches between the plan and a unit detail, always starting at the top. */
   const showUnit = (unitId: string | null) => {
     setSelectedUnitId(unitId)
@@ -92,11 +135,22 @@ export function FloorPanel({ floor, onClose, onOpenTour, className }: FloorPanel
       ref={panelRef}
       aria-label={`Planta del ${floorLabel(floor)}`}
       className={cn(
-        'glass glass-strong flex flex-col overflow-hidden rounded-2xl animate-in duration-500 fade-in slide-in-from-right-4',
+        'glass glass-strong flex flex-col overflow-hidden rounded-t-2xl animate-in duration-500 fade-in slide-in-from-bottom-4 md:rounded-2xl md:slide-in-from-right-4',
+        !isDragging && 'transition-transform duration-200 ease-out',
         className,
       )}
+      style={dragOffset > 0 ? { transform: `translateY(${dragOffset}px)` } : undefined}
     >
-      <header className="flex items-start justify-between gap-3 border-b border-white/60 px-5 pt-5 pb-4">
+      {/* Drag zone (mobile only): handle + header pull the sheet down to close it. */}
+      <div
+        onPointerDown={handleDragStart}
+        onPointerMove={handleDragMove}
+        onPointerUp={handleDragEnd}
+        onPointerCancel={handleDragEnd}
+        className="shrink-0 max-md:cursor-grab max-md:touch-none max-md:select-none"
+      >
+      <span aria-hidden="true" className="mx-auto mt-2 block h-1 w-10 rounded-full bg-muted-foreground/40 md:hidden" />
+      <header className="flex items-start justify-between gap-3 border-b border-white/60 px-5 pt-3 pb-4 md:pt-5">
         <div>
           <p className="text-caption font-semibold tracking-[0.14em] text-muted-foreground uppercase">
             Planta
@@ -118,8 +172,9 @@ export function FloorPanel({ floor, onClose, onOpenTour, className }: FloorPanel
           <X />
         </Button>
       </header>
+      </div>
 
-      <div ref={scrollRef} className="scrollbar-thin flex-1 overflow-y-auto px-5 py-4">
+      <div ref={scrollRef} className="scrollbar-thin min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-4 safe-pb-4">
         {selectedUnit ? (
           <UnitDetail
             unit={selectedUnit}
@@ -139,7 +194,7 @@ export function FloorPanel({ floor, onClose, onOpenTour, className }: FloorPanel
                     aria-checked={isActive}
                     onClick={() => setBedroomFilter(id)}
                     className={cn(
-                      'h-8 flex-1 rounded-full text-sm font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                      'h-11 flex-1 rounded-full text-sm font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
                       isActive ? 'bg-primary text-primary-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
                     )}
                   >

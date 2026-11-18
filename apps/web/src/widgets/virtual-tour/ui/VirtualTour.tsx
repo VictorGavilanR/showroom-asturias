@@ -251,10 +251,10 @@ export function VirtualTour({ context, typologyId = 'C1', onClose }: VirtualTour
         </div>
       )}
 
-      <header className="pointer-events-none absolute inset-x-4 top-4 flex items-start justify-between gap-4">
+      <header className="pointer-events-none absolute safe-inset-x-4 safe-top-4 flex items-start justify-between gap-4">
         <div className="glass pointer-events-auto flex min-w-0 flex-col gap-0.5 rounded-[22px] px-5 py-2.5">
-          <span className="font-heading text-lg leading-tight font-semibold">{TOUR_TITLE}</span>
-          <span aria-live="polite" className="text-sm font-medium tracking-wide text-brand-secondary">
+          <span className="truncate font-heading text-lg leading-tight font-semibold">{TOUR_TITLE}</span>
+          <span aria-live="polite" className="truncate text-sm font-medium tracking-wide text-brand-secondary">
             {currentScene.title}
             {position >= 0 && (
               <span className="ml-2 font-normal text-muted-foreground tabular-nums">
@@ -267,7 +267,7 @@ export function VirtualTour({ context, typologyId = 'C1', onClose }: VirtualTour
             )}
           </span>
           {context && (
-            <span className="text-[0.65rem] tracking-[0.18em] text-muted-foreground uppercase">
+            <span className="truncate text-xs tracking-[0.14em] text-muted-foreground uppercase">
               {context}
             </span>
           )}
@@ -289,7 +289,7 @@ export function VirtualTour({ context, typologyId = 'C1', onClose }: VirtualTour
       </header>
 
       {!isUnsupported && (
-        <div className="absolute top-20 right-4">
+        <div className="pointer-events-none absolute top-20 safe-right-4 safe-left-4 short:hidden">
           <TourMap
             plan={plan}
             currentId={target.sceneId}
@@ -314,7 +314,7 @@ export function VirtualTour({ context, typologyId = 'C1', onClose }: VirtualTour
         <>
           <p
             role="status"
-            className="tour-loading glass glass-strong pointer-events-none absolute top-1/2 left-1/2 flex -translate-1/2 items-center gap-2.5 rounded-full px-5 py-2.5 text-[0.7rem] font-medium tracking-[0.22em] whitespace-nowrap uppercase"
+            className="tour-loading glass glass-strong pointer-events-none absolute top-1/2 left-1/2 flex -translate-1/2 items-center gap-2.5 rounded-full px-5 py-2.5 text-xs font-medium tracking-[0.22em] whitespace-nowrap uppercase"
           >
             {isLoading && (
               <>
@@ -333,16 +333,16 @@ export function VirtualTour({ context, typologyId = 'C1', onClose }: VirtualTour
           <p
             aria-hidden="true"
             className={cn(
-              'tour-hint glass pointer-events-none absolute top-1/2 left-1/2 rounded-full py-2.5 pr-5 pl-[calc(1.25rem+0.32em)] text-[0.7rem] font-medium tracking-[0.32em] uppercase',
+              'tour-hint glass pointer-events-none absolute top-1/2 left-1/2 rounded-full py-2.5 pr-5 pl-[calc(1.25rem+0.32em)] text-xs font-medium tracking-[0.32em] whitespace-nowrap uppercase',
               isHintVisible && shownSceneId !== null && 'is-visible',
             )}
           >
             Arrastra para explorar
           </p>
 
-          <div className="pointer-events-none absolute inset-x-4 bottom-4 flex flex-col items-center gap-3">
+          <div className="pointer-events-none absolute safe-inset-x-4 safe-bottom-4 flex flex-col items-center gap-3 short:gap-1.5">
             <nav aria-label="Ambientes del recorrido" className="pointer-events-auto max-w-full">
-              <ul className="glass scrollbar-thin flex gap-2.5 overflow-x-auto overscroll-x-contain rounded-[18px] p-2.5">
+              <ul className="glass scrollbar-thin flex gap-2.5 overflow-x-auto overscroll-x-contain rounded-[18px] p-2.5 short:gap-1.5 short:p-1.5">
                 {tourScenes.map((scene) => {
                   const isActive = scene.id === target.sceneId
                   return (
@@ -353,7 +353,7 @@ export function VirtualTour({ context, typologyId = 'C1', onClose }: VirtualTour
                         disabled={!scene.isEnabled}
                         onClick={() => goTo(scene.id)}
                         className={cn(
-                          'tour-thumb flex w-[124px] flex-col gap-1.5 rounded-xl p-1 text-left transition-colors outline-none hover:bg-white/5 focus-visible:ring-1 focus-visible:ring-brand-secondary disabled:opacity-55',
+                          'tour-thumb flex w-[124px] flex-col gap-1.5 rounded-xl p-1 short:w-auto text-left transition-colors outline-none hover:bg-white/5 focus-visible:ring-1 focus-visible:ring-brand-secondary disabled:opacity-55',
                           isActive && 'is-active',
                         )}
                       >
@@ -365,16 +365,16 @@ export function VirtualTour({ context, typologyId = 'C1', onClose }: VirtualTour
                             height={62}
                             loading="lazy"
                             decoding="async"
-                            className="tour-thumb__image h-[62px] w-[116px] rounded-lg object-cover"
+                            className="tour-thumb__image h-[62px] w-[116px] rounded-lg object-cover short:hidden"
                           />
                         ) : (
-                          <span className="tour-thumb__image grid h-[62px] w-[116px] place-items-center rounded-lg text-[0.55rem] tracking-[0.18em] text-muted-foreground uppercase outline-dashed">
+                          <span className="tour-thumb__image grid h-[62px] w-[116px] place-items-center rounded-lg text-xs tracking-[0.14em] text-muted-foreground uppercase outline-dashed short:hidden">
                             Próximamente
                           </span>
                         )}
                         <span
                           className={cn(
-                            'truncate px-0.5 text-[0.6rem] tracking-[0.14em] uppercase transition-colors',
+                            'truncate px-0.5 text-xs tracking-[0.14em] uppercase transition-colors short:px-2 short:py-1.5',
                             isActive ? 'text-foreground' : 'text-muted-foreground',
                           )}
                         >
@@ -387,7 +387,7 @@ export function VirtualTour({ context, typologyId = 'C1', onClose }: VirtualTour
                 })}
               </ul>
             </nav>
-            <p className="text-center text-[0.6rem] tracking-[0.16em] text-muted-foreground uppercase [text-shadow:0_1px_10px_rgb(13_18_34/0.6)]">
+            <p className="text-center text-xs tracking-[0.14em] text-muted-foreground uppercase [text-shadow:0_1px_10px_rgb(13_18_34/0.6)] short:hidden">
               {TOUR_NOTE}
             </p>
           </div>

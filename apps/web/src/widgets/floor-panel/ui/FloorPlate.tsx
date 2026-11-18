@@ -14,6 +14,7 @@ const toPoints = (shape: Unit['shape']) => shape.map(([x, y]) => `${x},${y}`).jo
 /**
  * Schematic floor plate. Units are pointer-interactive; keyboard and screen-reader
  * users get the same actions from the unit list, so the drawing is hidden from them.
+ * Hover highlighting is mouse-only so a tap never leaves a sticky highlight.
  */
 export function FloorPlate({
   plan,
@@ -44,7 +45,7 @@ export function FloorPlate({
             textAnchor="middle"
             dominantBaseline="central"
             className="fill-muted-foreground font-sans"
-            fontSize={5}
+            fontSize={6.5}
           >
             {area.label}
           </text>
@@ -60,7 +61,9 @@ export function FloorPlate({
         return (
           <g
             key={unit.id}
-            onPointerEnter={() => onHoverUnit(unit.id)}
+            onPointerEnter={(event) => {
+              if (event.pointerType === 'mouse') onHoverUnit(unit.id)
+            }}
             onPointerLeave={() => onHoverUnit(null)}
             onClick={() => onSelectUnit(unit.id)}
             className={cn(
@@ -79,21 +82,21 @@ export function FloorPlate({
             />
             <text
               x={labelX}
-              y={labelY - 2.5}
+              y={labelY - 3.5}
               textAnchor="middle"
               dominantBaseline="central"
               className="pointer-events-none fill-foreground font-heading font-semibold"
-              fontSize={8}
+              fontSize={11}
             >
               {unit.code}
             </text>
             <text
               x={labelX}
-              y={labelY + 5}
+              y={labelY + 6.5}
               textAnchor="middle"
               dominantBaseline="central"
               className="pointer-events-none fill-muted-foreground font-sans"
-              fontSize={4.6}
+              fontSize={7.5}
             >
               {unit.typology.bedrooms}D · {unit.typology.bathrooms}B
             </text>

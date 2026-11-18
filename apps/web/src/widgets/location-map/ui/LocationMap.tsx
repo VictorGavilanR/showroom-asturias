@@ -50,7 +50,10 @@ export function LocationMap({ onClose }: LocationMapProps) {
   const mapRef = useRef<LeafletMap | null>(null)
   const markerRefs = useRef<Record<string, LeafletMarker>>({})
   const [filter, setFilter] = useState<Filter>('all')
-  const [isListOpen, setIsListOpen] = useState(() => window.matchMedia('(min-width: 768px)').matches)
+  // Open by default only where it fits: wide screens that are not too short (landscape phones).
+  const [isListOpen, setIsListOpen] = useState(
+    () => window.matchMedia('(min-width: 768px) and (min-height: 501px)').matches,
+  )
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -147,8 +150,13 @@ export function LocationMap({ onClose }: LocationMapProps) {
       </MapContainer>
 
       {/* Title and category filters */}
-      <div className="pointer-events-none absolute top-4 left-4 z-1000 flex max-w-[calc(100%-2rem)] flex-col items-start gap-3 md:max-w-[calc(100%-24rem)]">
-        <div className={cn('pointer-events-auto rounded-lg px-5 py-3', SURFACE_CLASSES)}>
+      <div className="pointer-events-none absolute safe-top-4 safe-left-4 z-1000 flex max-w-[calc(100%-2rem)] flex-col items-start gap-3 md:max-w-[calc(100%-24rem)]">
+        <div
+          className={cn(
+            'pointer-events-auto rounded-lg px-5 py-3 max-sm:mr-28 sm:max-md:mr-52',
+            SURFACE_CLASSES,
+          )}
+        >
           <h2 className="font-heading text-xl font-semibold">Ubicación</h2>
           <p className="text-body-sm text-muted-foreground">{PROJECT_ADDRESS}</p>
         </div>
@@ -156,7 +164,7 @@ export function LocationMap({ onClose }: LocationMapProps) {
         <div
           role="radiogroup"
           aria-label="Filtrar lugares"
-          className="pointer-events-auto flex max-w-full gap-2 overflow-x-auto pb-1"
+          className="pointer-events-auto scrollbar-none flex max-w-full gap-2 overflow-x-auto pb-1"
         >
           {filters.map(({ id, label, colorVar }) => {
             const isActive = filter === id
@@ -168,7 +176,7 @@ export function LocationMap({ onClose }: LocationMapProps) {
                 aria-checked={isActive}
                 onClick={() => setFilter(id)}
                 className={cn(
-                  'inline-flex h-9 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                  'inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
                   isActive
                     ? 'bg-primary text-primary-foreground shadow-sm'
                     : cn(SURFACE_CLASSES, 'text-muted-foreground hover:text-foreground'),
@@ -189,7 +197,7 @@ export function LocationMap({ onClose }: LocationMapProps) {
       </div>
 
       {/* Actions */}
-      <div className="absolute top-4 right-4 z-1000 flex gap-2">
+      <div className="absolute safe-top-4 safe-right-4 z-1000 flex gap-2">
         <Button variant="glass" size="lg" asChild className="h-12 gap-2 px-4 font-semibold">
           <a href={DIRECTIONS_URL} target="_blank" rel="noopener noreferrer">
             <Navigation className="size-4" />
@@ -211,8 +219,8 @@ export function LocationMap({ onClose }: LocationMapProps) {
       <aside
         aria-label="Lugares cercanos"
         className={cn(
-          'glass-strong absolute right-4 bottom-6 z-1000 flex w-80 max-w-[calc(100%-2rem)] flex-col overflow-hidden rounded-lg',
-          'max-md:bottom-4 md:top-20',
+          'glass-strong absolute safe-right-4 safe-bottom-6 z-1000 flex w-80 max-w-[calc(100%-2rem)] flex-col overflow-hidden rounded-lg',
+          'max-md:safe-bottom-4 md:top-20',
           SURFACE_CLASSES,
           !isListOpen && 'md:bottom-auto',
         )}
@@ -236,7 +244,7 @@ export function LocationMap({ onClose }: LocationMapProps) {
             <p className="text-caption px-5 pb-3 text-muted-foreground">
               Distancias en línea recta, tiempos aproximados a pie.
             </p>
-            <ul className="scrollbar-thin flex-1 overflow-y-auto px-2 max-md:max-h-[40svh]">
+            <ul className="scrollbar-thin flex-1 overflow-y-auto px-2 max-md:max-h-[40svh] short:max-h-[40svh]">
               {visiblePlaces.map((place) => {
                 const category = placeCategoryById[place.category]
                 return (
