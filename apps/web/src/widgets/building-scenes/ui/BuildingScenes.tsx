@@ -21,10 +21,12 @@ import {
   type FocusArea,
   type SubjectBounds,
   IDENTITY_REFRAME,
+  type Reframe,
   reframeTransform,
   type ScenesLayout,
 } from '../model/reframe'
 import {
+  type SceneTransition,
   type StageZoom,
   sceneTransitions,
   type TransitionId,
@@ -124,6 +126,11 @@ type BuildingScenesProps = {
    * and shrunk into it and the screen edges get a vignette.
    */
   focusArea?: FocusArea | null
+  /**
+   * Area each scene's render is fitted into while no `focusArea` is set, e.g. so the whole
+   * roof shows on portrait phones. The gaps get the blurred backdrop and a lighter vignette.
+   */
+  idleFocusAreas?: Partial<Record<SceneId, FocusArea | null>>
 }
 
 /**
@@ -141,6 +148,7 @@ export function BuildingScenes({
   onCinematicChange,
   floorSelection,
   focusArea = null,
+  idleFocusAreas,
 }: BuildingScenesProps) {
   const rootRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
@@ -157,9 +165,14 @@ export function BuildingScenes({
   // Stage shown before the current one: its framing is carried into the next video.
   const [previousTop, setPreviousTop] = useState<TransitionId | null>(null)
   const [layout, setLayout] = useState<ScenesLayout | null>(null)
-  // Last focus area, kept so the vignette fades out in place once the panel closes.
-  const [vignetteArea, setVignetteArea] = useState<FocusArea | null>(focusArea)
-  if (focusArea && focusArea !== vignetteArea) setVignetteArea(focusArea)
+
+  /** Area a stage's render is moved into: the panel's free area, else its scene's idle area. */
+  const areaOf = (id: TransitionId) => focusArea ?? idleFocusAreas?.[sceneTransitions[id].to] ?? null
+  const topArea = areaOf(top)
+
+  // Last focus area, kept so the vignette fades out in place once the area is cleared.
+  const [vignetteArea, setVignetteArea] = useState<FocusArea | null>(topArea)
+  if (topArea && topArea !== vignetteArea) setVignetteArea(topArea)
 
   // Untransformed geometry of the layer and its stages (all stages share one size).
   useEffect(() => {
@@ -292,15 +305,16 @@ export function BuildingScenes({
     (id) => stages[id] === 'playing' || stages[id] === 'priming',
   )
 
-  const reframeOf = (id: TransitionId) => {
-    if (!focusArea || !layout) return IDENTITY_REFRAME
+  const reframeOf = (id: TransitionId): Reframe => {
+    const area = areaOf(id)
+    if (!area || !layout) return IDENTITY_REFRAME
     const transition = sceneTransitions[id]
     return reframeTransform(
       transition,
       renderAspect[transition.to],
       subjectBounds[transition.to],
       layout,
-      focusArea,
+      area,
     )
   }
 
@@ -309,14 +323,23 @@ export function BuildingScenes({
    * - Priming: starts from the previous scene's framing, so the cut stays invisible,
    *   then eases back to the full frame while the video plays.
    */
-  const stageReframe = (id: TransitionId, state: StageState) => {
+  const stageReframe = (id: TransitionId, state: StageState): Reframe => {
     if (state === 'revealed') return reframeOf(id)
     if (state === 'priming' && previousTop && stages[previousTop] === 'revealed')
       return reframeOf(previousTop)
     return IDENTITY_REFRAME
   }
 
-  const isVignetteVisible = focusArea !== null && stages[top] === 'revealed'
+  const isVignetteVisible = topArea !== null && stages[top] === 'revealed'
+
+  /** On-screen px per aerial render px once revealed, so the roof labels stay legible. */
+  const aerialPixelScale = (transition: SceneTransition, reframe: Reframe) =>
+    layout
+      ? ((layout.stageWidth * transition.box.width) / 100) *
+        transition.zoom.scale *
+        reframe.scale /
+        AERIAL_RENDER_SIZE.width
+      : 1
 
   return (
     <div
@@ -347,6 +370,7 @@ export function BuildingScenes({
         const state = stages[id]
         const isRevealed = state === 'revealed'
         const zoom = stageZoom(state, transition.zoom, transition.startZoom)
+        const reframe = stageReframe(id, state)
         const renderStyle = {
           top: `${transition.box.top}%`,
           left: `${transition.box.left}%`,
@@ -364,7 +388,7 @@ export function BuildingScenes({
           >
             {/* Reframe wrapper: moves the stage into the focus area without touching its zoom. */}
             <div
-              style={{ transform: stageReframe(id, state) }}
+              style={{ transform: reframe.transform }}
               className={cn(
                 'absolute inset-0 origin-top-left ease-out motion-reduce:transition-none',
                 state === 'priming' ? 'transition-none' : 'transition-transform duration-700',
@@ -422,6 +446,7 @@ export function BuildingScenes({
                     {...floorSelection}
                     isVisible={isRevealed && top === id}
                     style={renderStyle}
+                    pixelScale={aerialPixelScale(transition, reframe)}
                   />
                 )}
               </div>
@@ -436,7 +461,8 @@ export function BuildingScenes({
           style={vignetteStyle(vignetteArea, layout)}
           className={cn(
             'pointer-events-none absolute inset-0 z-15 transition-opacity duration-700 ease-out',
-            isVignetteVisible ? 'opacity-100' : 'opacity-0',
+            // Lighter without the panel: it only frames the fitted render.
+            isVignetteVisible ? (focusArea ? 'opacity-100' : 'opacity-60') : 'opacity-0',
           )}
         />
       )}

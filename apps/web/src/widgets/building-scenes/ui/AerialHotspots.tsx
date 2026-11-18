@@ -27,10 +27,17 @@ type AerialHotspotsProps = FloorSelection &
     isVisible: boolean
     /** Same box as the render, so the zones sit exactly on it. */
     style: CSSProperties
+    /** On-screen px per render px, so the unit codes can be enlarged when the roof is small. */
+    pixelScale?: number
   }
 
 /** Smooth ease-out used by every zone highlight transition. */
 const EASE_OUT = 'ease-[cubic-bezier(0.22,1,0.36,1)]'
+
+/** Unit code size at full scale, in render px. */
+const LABEL_FONT_SIZE = 26
+/** Smallest on-screen size of the unit codes, in px. */
+const MIN_LABEL_SCREEN_SIZE = 11
 
 /** Minimum distance between the unit tooltip and the viewport edges, in px. */
 const TOOLTIP_VIEWPORT_MARGIN = 12
@@ -71,8 +78,14 @@ export function AerialHotspots({
   hoveredUnitId = null,
   onSelectUnit,
   onHoverUnit,
+  pixelScale = 1,
 }: AerialHotspotsProps) {
   const { width, height } = AERIAL_RENDER_SIZE
+  // Never smaller than today's size; larger only when the roof is shown shrunk.
+  const labelFontSize =
+    pixelScale > 0
+      ? Math.max(LABEL_FONT_SIZE, MIN_LABEL_SCREEN_SIZE / pixelScale)
+      : LABEL_FONT_SIZE
   const plan = selectedFloor ? getFloorPlan(selectedFloor) : null
   const focusedUnitId = hoveredUnitId ?? selectedUnitId
   const occupiedPositions = new Set(plan?.units.map((unit) => unit.position))
@@ -155,10 +168,10 @@ export function AerialHotspots({
                 textAnchor="middle"
                 dominantBaseline="central"
                 paintOrder="stroke"
-                strokeWidth={3}
+                strokeWidth={(3 * labelFontSize) / LABEL_FONT_SIZE}
                 strokeLinejoin="round"
                 className="pointer-events-none fill-white/90 stroke-primary/30 font-heading font-medium"
-                fontSize={26}
+                fontSize={labelFontSize}
               >
                 {unit.code}
               </text>

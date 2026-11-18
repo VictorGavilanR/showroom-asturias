@@ -28,8 +28,11 @@ const bedroomFilters: { id: BedroomFilter; label: string }[] = [
 
 const statuses: UnitStatus[] = ['available', 'reserved', 'sold']
 
-/** From this width up the panel is a side panel, not a draggable bottom sheet (Tailwind `md`). */
-const SIDE_PANEL_QUERY = '(min-width: 48rem)'
+/**
+ * Where the panel is a side panel, not a draggable bottom sheet: from Tailwind `md` up and
+ * on landscape phones (`short`).
+ */
+const SIDE_PANEL_QUERY = '(min-width: 48rem), (max-height: 500px)'
 /** Drag distance (px) past which releasing the sheet closes it. */
 const CLOSE_DISTANCE = 100
 /** Release speed (px/ms) past which a short flick also closes the sheet. */
@@ -163,7 +166,7 @@ export function FloorPanel({
       ref={panelRef}
       aria-label={`Planta del ${floorLabel(floor)}`}
       className={cn(
-        'glass glass-strong flex flex-col overflow-hidden rounded-t-2xl animate-in duration-500 fade-in slide-in-from-bottom-4 md:rounded-2xl md:slide-in-from-right-4',
+        'glass glass-strong flex flex-col overflow-hidden rounded-t-2xl animate-in duration-500 fade-in slide-in-from-bottom-4 md:rounded-2xl md:slide-in-from-right-4 short:rounded-2xl short:slide-in-from-right-4',
         !isDragging && 'transition-transform duration-200 ease-out',
         className,
       )}
@@ -175,10 +178,10 @@ export function FloorPanel({
         onPointerMove={handleDragMove}
         onPointerUp={handleDragEnd}
         onPointerCancel={handleDragEnd}
-        className="shrink-0 max-md:cursor-grab max-md:touch-none max-md:select-none"
+        className="shrink-0 max-md:not-short:cursor-grab max-md:not-short:touch-none max-md:not-short:select-none"
       >
-      <span aria-hidden="true" className="mx-auto mt-2 block h-1 w-10 rounded-full bg-muted-foreground/40 md:hidden" />
-      <header className="flex items-start justify-between gap-3 border-b border-white/60 px-5 pt-3 pb-4 md:pt-5">
+      <span aria-hidden="true" className="mx-auto mt-2 block h-1 w-10 rounded-full bg-muted-foreground/40 md:hidden short:hidden" />
+      <header className="flex items-start justify-between gap-3 border-b border-white/60 px-5 pt-3 pb-4 md:pt-5 short:pt-3 short:pb-3">
         <div>
           <p className="text-caption font-semibold tracking-[0.14em] text-muted-foreground uppercase">
             Planta

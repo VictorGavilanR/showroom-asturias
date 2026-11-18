@@ -20,6 +20,8 @@ import {
 import { FloorPanel } from '@/widgets/floor-panel'
 import { SideMenu } from '@/widgets/side-menu'
 
+import { RotateDeviceHint } from './RotateDeviceHint'
+
 // Leaflet is heavy: load the map only when the location section is opened.
 const LocationMap = lazy(() =>
   import('@/widgets/location-map').then((module) => ({ default: module.LocationMap })),
@@ -37,21 +39,63 @@ const VirtualTour = lazy(() =>
   import('@/widgets/virtual-tour').then((module) => ({ default: module.VirtualTour })),
 )
 
-/** Same breakpoint as Tailwind's `md`, where the floor panel moves to the right side. */
-const MD_QUERY = '(min-width: 48rem)'
+/** Where the floor panel is a right side panel: Tailwind's `md` up and landscape phones (`short`). */
+const SIDE_PANEL_QUERY = '(min-width: 48rem), (max-height: 500px)'
+/** Landscape phones (Tailwind `short`): the full-height side panel leaves little room. */
+const SHORT_QUERY = '(max-height: 500px)'
 /** Space kept clear below the top toolbar on mobile, in px (`top-20`, as on desktop). */
 const MOBILE_TOP_CLEARANCE = 80
+/** Space kept clear above the scene switcher (and its hint), in px. */
+const BOTTOM_CLEARANCE = 100
+/**
+ * Viewports where the cover-cropped aerial render hides part of the roof: portrait
+ * screens (sides cropped) and landscape phones (roof under the floor list).
+ */
+const AERIAL_FIT_QUERY = '(orientation: portrait), (max-height: 500px)'
 
 /**
  * Viewport area left free by the open floor panel: from md up, left of the panel (its
- * wrapper also spans the toolbar-free band); below md, above the floor strip and sheet.
+ * wrapper also spans the toolbar-free band); on landscape phones, left of the full-height
+ * panel and below the toolbar; below md, above the floor strip and sheet.
  */
 function measureFocusArea(panel: HTMLElement): FocusArea {
   const rect = panel.getBoundingClientRect()
-  if (window.matchMedia(MD_QUERY).matches) {
+  if (window.matchMedia(SHORT_QUERY).matches) {
+    return {
+      left: 0,
+      top: MOBILE_TOP_CLEARANCE,
+      right: rect.left,
+      bottom: window.innerHeight,
+      minScale: 0,
+    }
+  }
+  if (window.matchMedia(SIDE_PANEL_QUERY).matches) {
     return { left: 0, top: rect.top, right: rect.left, bottom: rect.bottom }
   }
-  return { left: 0, top: MOBILE_TOP_CLEARANCE, right: window.innerWidth, bottom: rect.top }
+  return {
+    left: 0,
+    top: MOBILE_TOP_CLEARANCE,
+    right: window.innerWidth,
+    bottom: rect.top,
+    minScale: 0,
+  }
+}
+
+/**
+ * Area the whole aerial roof is fitted into while no floor is open, left of the floor
+ * list and between the toolbar and the switcher; `null` where the render already fits.
+ */
+function measureAerialFitArea(floorList: HTMLElement): FocusArea | null {
+  if (!window.matchMedia(AERIAL_FIT_QUERY).matches) return null
+  // Layout offset (not the rect), so the list's slide-in transform is ignored.
+  const right = floorList.offsetWidth > 0 ? floorList.offsetLeft : window.innerWidth
+  return {
+    left: 0,
+    top: MOBILE_TOP_CLEARANCE,
+    right,
+    bottom: window.innerHeight - BOTTOM_CLEARANCE,
+    minScale: 0,
+  }
 }
 
 export function HomePage() {
@@ -68,6 +112,7 @@ export function HomePage() {
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null)
   const [hoveredUnitId, setHoveredUnitId] = useState<string | null>(null)
   const [focusArea, setFocusArea] = useState<FocusArea | null>(null)
+  const [aerialFitArea, setAerialFitArea] = useState<FocusArea | null>(null)
 
   // Tracks the open panel's wrapper, so the building render moves into the free area.
   const floorPanelRef = useCallback((element: HTMLDivElement | null) => {
@@ -80,6 +125,20 @@ export function HomePage() {
       observer.disconnect()
       window.removeEventListener('resize', measure)
       setFocusArea(null)
+    }
+  }, [])
+
+  // Tracks the floor list, so the aerial roof stays clear of it on narrow screens.
+  const floorListRef = useCallback((element: HTMLDivElement | null) => {
+    if (!element) return
+    const measure = () => setAerialFitArea(measureAerialFitArea(element))
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    window.addEventListener('resize', measure)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', measure)
+      setAerialFitArea(null)
     }
   }, [])
 
@@ -228,6 +287,7 @@ export function HomePage() {
         onCinematicChange={setIsCinematicPlaying}
         floorSelection={{ ...floorSelection, ...unitSelection }}
         focusArea={focusArea}
+        idleFocusAreas={{ aerial: aerialFitArea }}
       />
 
       {isFloorPickerVisible && (
@@ -235,10 +295,11 @@ export function HomePage() {
         // switcher; the list scrolls when it does not fit. On mobile, while a floor is
         // open, the horizontal strip above the sheet replaces it.
         <div
+          ref={floorListRef}
           data-floor-panel-safe
           className={cn(
             'pointer-events-none absolute top-20 safe-right-4 bottom-36 z-30 flex flex-col justify-center animate-in fade-in slide-in-from-right-4 [--tw-animation-duration:600ms]',
-            selectedFloor ? 'max-md:hidden md:short:bottom-4' : 'short:bottom-4',
+            selectedFloor ? 'max-md:not-short:hidden short:bottom-4' : 'short:bottom-4',
             controlsVisibility(isCinematicPlaying),
           )}
           inert={isCinematicPlaying}
@@ -252,12 +313,12 @@ export function HomePage() {
         <div
           ref={floorPanelRef}
           className={cn(
-            'absolute inset-x-0 bottom-0 z-40 flex max-h-[calc(62svh+4rem)] flex-col gap-2 md:inset-x-auto md:top-20 md:right-[76px] md:bottom-24 md:max-h-none md:w-[380px]',
+            'absolute inset-x-0 bottom-0 z-40 flex max-h-[calc(62svh+4rem)] flex-col gap-2 md:inset-x-auto md:top-20 md:right-[calc(max(1rem,env(safe-area-inset-right))+60px)] md:bottom-24 md:max-h-none md:w-[380px] short:inset-x-auto short:top-20 short:right-[calc(max(1rem,env(safe-area-inset-right))+60px)] short:safe-bottom-3 short:max-h-none short:w-[min(360px,45vw)]',
             controlsVisibility(isCinematicPlaying),
           )}
           inert={isCinematicPlaying}
         >
-          <div data-floor-panel-safe className="flex justify-center px-4 md:hidden">
+          <div data-floor-panel-safe className="flex justify-center px-4 md:hidden short:hidden">
             <FloorSelector {...floorSelection} orientation="horizontal" />
           </div>
           <FloorPanel
@@ -280,11 +341,29 @@ export function HomePage() {
       )}
 
       {isSceneVisible && (
+        // Below the toolbar, clear of the floor list, switcher and sheet.
+        <div
+          className={cn(
+            'absolute top-20 left-1/2 z-30 flex w-max max-w-[calc(100%-2rem)] -translate-x-1/2 justify-center',
+            // The open floor panel (and the roof fitted above the sheet) owns this band.
+            isFloorPickerVisible && selectedFloor && 'hidden',
+            controlsVisibility(isCinematicPlaying),
+          )}
+          inert={isCinematicPlaying}
+        >
+          {/* Not armed while a floor is open, so a hidden hint never counts as shown. */}
+          <RotateDeviceHint isEnabled={isSceneVisible && !(isFloorPickerVisible && selectedFloor)} />
+        </div>
+      )}
+
+      {isSceneVisible && (
         <div
           className={cn(
             'absolute safe-bottom-6 left-1/2 z-30 flex w-max max-w-[calc(100%-2rem)] -translate-x-1/2 flex-col items-center gap-3',
-            // On mobile the open floor sheet owns the bottom of the screen.
-            isFloorPickerVisible && selectedFloor && 'max-md:hidden',
+            // Landscape phones: hint beside the switcher, both clear of the floor list.
+            'short:flex-row short:max-w-[calc(100%-2*(max(1rem,env(safe-area-inset-right))+60px))]',
+            // On mobile and landscape phones the open floor panel owns the screen.
+            isFloorPickerVisible && selectedFloor && 'max-md:hidden short:hidden',
             controlsVisibility(isCinematicPlaying),
           )}
           inert={isCinematicPlaying}

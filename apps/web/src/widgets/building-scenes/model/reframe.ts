@@ -1,7 +1,17 @@
 import type { SceneTransition } from './scene-media'
 
 /** Viewport rect (px) left free by the floor panel, where the render is moved to. */
-export type FocusArea = { left: number; top: number; right: number; bottom: number }
+export type FocusArea = {
+  left: number
+  top: number
+  right: number
+  bottom: number
+  /**
+   * Smallest scale the building may shrink to in this area (defaults to `MIN_SCALE`).
+   * `0` always fits the whole building, e.g. on phones where the area is very narrow.
+   */
+  minScale?: number
+}
 
 /** Untransformed size and position of the scenes layer and of its 16:9 stages, in px. */
 export type ScenesLayout = {
@@ -39,7 +49,10 @@ const FOCUS_MARGIN = 24
  */
 const MIN_SCALE = 0.4
 
-export const IDENTITY_REFRAME = 'translate(0px, 0px) scale(1)'
+/** CSS transform of the reframe wrapper and the scale it applies. */
+export type Reframe = { transform: string; scale: number }
+
+export const IDENTITY_REFRAME: Reframe = { transform: 'translate(0px, 0px) scale(1)', scale: 1 }
 
 function parseOrigin(origin: string): [x: number, y: number] {
   const [x = '50%', y = '50%'] = origin.split(/\s+/)
@@ -57,7 +70,7 @@ export function reframeTransform(
   subject: SubjectBounds,
   layout: ScenesLayout,
   area: FocusArea,
-): string {
+): Reframe {
   const { stageWidth, stageHeight } = layout
   if (stageWidth <= 0 || stageHeight <= 0 || renderAspect <= 0) return IDENTITY_REFRAME
 
@@ -95,9 +108,9 @@ export function reframeTransform(
   if (targetWidth <= 0 || targetHeight <= 0) return IDENTITY_REFRAME
 
   const fit = Math.min(1, targetWidth / visibleWidth, targetHeight / visibleHeight)
-  const k = Math.max(MIN_SCALE, fit)
+  const k = Math.max(area.minScale ?? MIN_SCALE, fit)
   const tx = targetLeft + targetWidth / 2 - k * (visibleLeft + visibleWidth / 2)
   const ty = targetTop + targetHeight / 2 - k * (visibleTop + visibleHeight / 2)
 
-  return `translate(${tx}px, ${ty}px) scale(${k})`
+  return { transform: `translate(${tx}px, ${ty}px) scale(${k})`, scale: k }
 }
