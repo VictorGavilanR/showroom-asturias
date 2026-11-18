@@ -46,6 +46,7 @@ export function FloorHotspots({
   return (
     <div
       aria-hidden="true"
+      data-floor-panel-safe
       style={{ ...style, aspectRatio: `${width} / ${height}` }}
       className={cn(
         'pointer-events-none absolute transition-opacity duration-700',

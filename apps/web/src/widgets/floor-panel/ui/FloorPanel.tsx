@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 
 import { type FloorNumber, floorLabel } from '@/entities/floor'
@@ -39,12 +39,40 @@ type FloorPanelProps = {
  * Floor detail: interactive plate, bedroom filter and unit list, synced on hover.
  * Selecting a unit opens its detail in place. Mount it with `key={floor}` so the
  * view resets when the floor changes.
+ *
+ * Clicking outside closes it, except on elements marked with `data-floor-panel-safe`
+ * (floor list, building floors) and inside dialogs opened from it.
  */
 export function FloorPanel({ floor, onClose, onOpenTour, className }: FloorPanelProps) {
   const plan = getFloorPlan(floor)
   const [bedroomFilter, setBedroomFilter] = useState<BedroomFilter>('all')
   const [hoveredUnitId, setHoveredUnitId] = useState<string | null>(null)
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null)
+  const panelRef = useRef<HTMLElement>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const onCloseRef = useRef(onClose)
+
+  useEffect(() => {
+    onCloseRef.current = onClose
+  })
+
+  useEffect(() => {
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target
+      if (!(target instanceof Element)) return
+      if (panelRef.current?.contains(target)) return
+      if (target.closest('[data-floor-panel-safe], [role="dialog"]')) return
+      onCloseRef.current()
+    }
+    document.addEventListener('pointerdown', handlePointerDown)
+    return () => document.removeEventListener('pointerdown', handlePointerDown)
+  }, [])
+
+  /** Switches between the plan and a unit detail, always starting at the top. */
+  const showUnit = (unitId: string | null) => {
+    setSelectedUnitId(unitId)
+    scrollRef.current?.scrollTo({ top: 0 })
+  }
 
   const matchesFilter = (unit: Unit) =>
     bedroomFilter === 'all' || unit.typology.bedrooms === bedroomFilter
@@ -61,6 +89,7 @@ export function FloorPanel({ floor, onClose, onOpenTour, className }: FloorPanel
 
   return (
     <section
+      ref={panelRef}
       aria-label={`Planta del ${floorLabel(floor)}`}
       className={cn(
         'glass glass-strong flex flex-col overflow-hidden rounded-2xl animate-in duration-500 fade-in slide-in-from-right-4',
@@ -90,11 +119,11 @@ export function FloorPanel({ floor, onClose, onOpenTour, className }: FloorPanel
         </Button>
       </header>
 
-      <div className="scrollbar-thin flex-1 overflow-y-auto px-5 py-4">
+      <div ref={scrollRef} className="scrollbar-thin flex-1 overflow-y-auto px-5 py-4">
         {selectedUnit ? (
           <UnitDetail
             unit={selectedUnit}
-            onBack={() => setSelectedUnitId(null)}
+            onBack={() => showUnit(null)}
             onOpenTour={onOpenTour}
           />
         ) : (
@@ -126,7 +155,7 @@ export function FloorPanel({ floor, onClose, onOpenTour, className }: FloorPanel
                 isUnitDimmed={(unit) => !matchesFilter(unit)}
                 hoveredUnitId={hoveredUnitId}
                 onHoverUnit={setHoveredUnitId}
-                onSelectUnit={setSelectedUnitId}
+                onSelectUnit={showUnit}
               />
               <ul className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1" aria-label="Leyenda">
                 {statuses.map((status) => (
@@ -145,7 +174,7 @@ export function FloorPanel({ floor, onClose, onOpenTour, className }: FloorPanel
               units={visibleUnits}
               hoveredUnitId={hoveredUnitId}
               onHoverUnit={setHoveredUnitId}
-              onSelectUnit={setSelectedUnitId}
+              onSelectUnit={showUnit}
             />
 
             {IS_AVAILABILITY_DEMO && (

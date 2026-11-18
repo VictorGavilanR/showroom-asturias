@@ -175,6 +175,7 @@ export function HomePage() {
 
       {isFloorPickerVisible && (
         <div
+          data-floor-panel-safe
           className={cn(
             'absolute top-1/2 right-4 z-30 -translate-y-1/2 animate-in fade-in slide-in-from-right-4 [--tw-animation-duration:600ms]',
             controlsVisibility(isCinematicPlaying),
