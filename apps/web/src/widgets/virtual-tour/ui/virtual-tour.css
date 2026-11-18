@@ -1,0 +1,262 @@
+/*
+ * 360° tour: dark glass theme. Re-maps the design tokens inside the tour so the
+ * shared glass utilities and buttons render dark without duplicating components.
+ */
+
+.virtual-tour {
+  --glass-bg: rgb(13 18 34 / 0.46);
+  --glass-bg-strong: rgb(13 18 34 / 0.62);
+  --glass-border: rgb(245 247 250 / 0.16);
+  --glass-shadow: 0 8px 30px rgb(13 18 34 / 0.22), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  --foreground: #f5f7fa;
+  --muted-foreground: rgb(245 247 250 / 0.72);
+  --tour-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  color: var(--foreground);
+  animation: tour-in 0.6s var(--tour-ease) both;
+}
+
+.virtual-tour.is-closing {
+  pointer-events: none;
+  animation: tour-out 0.45s cubic-bezier(0.45, 0, 0.55, 1) both;
+}
+
+.virtual-tour .tour-canvas {
+  touch-action: none;
+  cursor: grab;
+  opacity: 0;
+  transition: opacity 0.9s var(--tour-ease);
+}
+
+.virtual-tour .tour-canvas:active {
+  cursor: grabbing;
+}
+
+.virtual-tour.is-ready .tour-canvas {
+  opacity: 1;
+}
+
+.virtual-tour .tour-vignette {
+  background:
+    linear-gradient(rgb(13 18 34 / 0.42) 0%, transparent 22%),
+    linear-gradient(transparent 70%, rgb(13 18 34 / 0.5) 100%);
+}
+
+/* Indeterminate progress bar while a room loads. */
+.virtual-tour .tour-progress {
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.virtual-tour .tour-progress::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(to right, transparent, var(--brand-secondary), transparent);
+  animation: tour-progress 1.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+.virtual-tour.is-loading .tour-progress {
+  opacity: 1;
+}
+
+.virtual-tour .tour-loading {
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.virtual-tour.is-loading .tour-loading {
+  opacity: 1;
+  transition-delay: 0.25s;
+}
+
+.virtual-tour .tour-spinner {
+  border: 1.5px solid rgb(245 247 250 / 0.25);
+  border-top-color: var(--brand-secondary);
+  animation: tour-spin 0.9s linear infinite;
+}
+
+/* Doorway hotspots, positioned every frame with translate3d. */
+.virtual-tour .tour-hotspots {
+  animation: tour-fade 0.5s var(--tour-ease) 0.45s both;
+}
+
+.virtual-tour.is-loading .tour-hotspot {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.virtual-tour .tour-hotspot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  pointer-events: auto;
+  will-change: transform;
+}
+
+.virtual-tour .tour-hotspot__ring {
+  position: absolute;
+  top: -23px;
+  left: -23px;
+  display: grid;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  border: 1px solid rgb(245 247 250 / 0.5);
+  border-radius: 999px;
+  background: var(--glass-bg);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+  backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+  color: var(--foreground);
+  transition:
+    transform 0.2s var(--tour-ease),
+    background 0.2s var(--tour-ease),
+    border-color 0.2s var(--tour-ease);
+}
+
+.virtual-tour .tour-hotspot__pulse {
+  position: absolute;
+  inset: -1px;
+  border: 1px solid rgb(106 199 243 / 0.6);
+  border-radius: inherit;
+  animation: tour-pulse 2.6s var(--tour-ease) infinite;
+}
+
+.virtual-tour .tour-hotspot:hover .tour-hotspot__ring,
+.virtual-tour .tour-hotspot:focus-visible .tour-hotspot__ring {
+  border-color: var(--brand-secondary);
+  background: var(--glass-bg-strong);
+  transform: scale(1.08);
+}
+
+.virtual-tour .tour-hotspot:focus-visible {
+  outline: none;
+}
+
+.virtual-tour .tour-hotspot:focus-visible .tour-hotspot__ring {
+  outline: 1px solid var(--brand-secondary);
+  outline-offset: 3px;
+}
+
+.virtual-tour .tour-hotspot__label {
+  position: absolute;
+  top: 32px;
+  left: 0;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--glass-bg-strong);
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  backdrop-filter: blur(var(--glass-blur));
+  color: var(--foreground);
+  font-size: 0.65rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -4px);
+  transition:
+    opacity 0.2s var(--tour-ease),
+    transform 0.2s var(--tour-ease);
+}
+
+.virtual-tour .tour-hotspot:hover .tour-hotspot__label,
+.virtual-tour .tour-hotspot:focus-visible .tour-hotspot__label {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.virtual-tour .tour-hint {
+  opacity: 0;
+  transform: translate(-50%, calc(6px - 50%));
+  transition:
+    opacity 0.7s var(--tour-ease),
+    transform 0.7s var(--tour-ease);
+}
+
+.virtual-tour .tour-hint.is-visible {
+  opacity: 1;
+  transform: translate(-50%, -50%);
+}
+
+/* Room strip thumbnails. */
+.virtual-tour .tour-thumb__image {
+  outline: 1px solid rgb(245 247 250 / 0.16);
+  outline-offset: -1px;
+  opacity: 0.72;
+  transition:
+    opacity 0.2s ease,
+    outline-color 0.2s ease;
+}
+
+.virtual-tour .tour-thumb:hover .tour-thumb__image {
+  opacity: 1;
+}
+
+.virtual-tour .tour-thumb.is-active .tour-thumb__image {
+  opacity: 1;
+  outline: 2px solid var(--brand-secondary);
+  outline-offset: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .virtual-tour .tour-hotspot__pulse,
+  .virtual-tour .tour-progress::before,
+  .virtual-tour .tour-spinner {
+    animation: none;
+  }
+
+  .virtual-tour .tour-hotspot__pulse {
+    opacity: 0;
+  }
+}
+
+@keyframes tour-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes tour-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes tour-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes tour-progress {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
+@keyframes tour-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes tour-pulse {
+  0% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(1.55);
+  }
+}

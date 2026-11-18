@@ -1,0 +1,5 @@
+export { default as buildingAerialImage } from './building-aerial.webp'
+export { default as buildingFrontDayImage } from './building-front-day.webp'
+export { default as buildingFrontNightImage } from './building-front-night.webp'
+export { default as heroBuildingImage } from './hero-building.webp'
+export { default as logoImage } from './logo.webp'

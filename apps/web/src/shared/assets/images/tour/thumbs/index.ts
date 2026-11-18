@@ -1,0 +1,8 @@
+export { default as tourEntranceThumb } from './tour-entrance-thumb.webp'
+export { default as tourKitchenThumb } from './tour-kitchen-thumb.webp'
+export { default as tourLivingThumb } from './tour-living-thumb.webp'
+export { default as tourMainBathroomThumb } from './tour-main-bathroom-thumb.webp'
+export { default as tourMainBedroomThumb } from './tour-main-bedroom-thumb.webp'
+export { default as tourSecondBathroomThumb } from './tour-second-bathroom-thumb.webp'
+export { default as tourSecondBedroomThumb } from './tour-second-bedroom-thumb.webp'
+export { default as tourTerraceThumb } from './tour-terrace-thumb.webp'

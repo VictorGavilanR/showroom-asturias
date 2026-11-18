@@ -1,0 +1,89 @@
+/* Leaflet overrides scoped to the location map, aligned with the design tokens. */
+
+.location-map .leaflet-container {
+  font-family: var(--font-sans);
+  background: var(--muted);
+}
+
+/* Mute the base map so the colored markers stand out. Only the tiles are filtered. */
+.location-map .leaflet-tile-pane {
+  filter: grayscale(0.5) brightness(1.04) contrast(0.92);
+}
+
+.location-map .map-marker-reset {
+  background: none;
+  border: none;
+}
+
+.location-map .place-marker {
+  display: block;
+  width: 20px;
+  height: 20px;
+  border: 3px solid #ffffff;
+  border-radius: 999px;
+  box-shadow: 0 0 0 1px rgb(18 24 48 / 0.12), 0 3px 8px rgb(18 24 48 / 0.3);
+  transition: transform 150ms ease;
+}
+
+.location-map .place-marker:hover {
+  transform: scale(1.25);
+}
+
+/* Pin: rounded square rotated 45deg, with the icon counter-rotated. */
+.location-map .project-marker {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  transform: translate(-50%, -6px);
+}
+
+.location-map .project-marker__pin {
+  display: flex;
+  width: 40px;
+  height: 40px;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #ffffff;
+  border-radius: 50% 50% 50% 0;
+  background: var(--brand-primary);
+  box-shadow: 0 6px 16px rgb(18 24 48 / 0.35);
+  transform: rotate(-45deg);
+}
+
+.location-map .project-marker__pin svg {
+  width: 18px;
+  height: 18px;
+  color: #ffffff;
+  transform: rotate(45deg);
+}
+
+.location-map .leaflet-popup-content-wrapper {
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgb(18 24 48 / 0.18);
+}
+
+.location-map .leaflet-popup-content {
+  margin: 12px 16px;
+}
+
+.location-map .leaflet-control-zoom {
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: var(--glass-shadow);
+}
+
+.location-map .leaflet-control-zoom a {
+  width: 40px;
+  height: 40px;
+  line-height: 40px;
+  background: var(--glass-bg);
+  color: var(--foreground);
+  border-color: var(--glass-border);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+  backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+}
+
+.location-map .leaflet-control-zoom a:hover {
+  background: var(--glass-bg-strong);
+}

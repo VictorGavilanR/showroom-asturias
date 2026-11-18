@@ -34,13 +34,13 @@ Se utiliza **Feature-Sliced Design (FSD) simplificado**.
 
 ### Estructura de capas
 
-| Capa        | Responsabilidad                                        |
-| ----------- | ------------------------------------------------------ |
-| `app/`      | Configuración general, proveedores, estilos y rutas.   |
-| `pages/`    | Composición de las páginas.                            |
-| `widgets/`  | Bloques completos de interfaz.                         |
-| `features/` | Funcionalidades e interacciones con el usuario.        |
-| `entities/` | Entidades y lógica de dominio.                         |
+| Capa        | Responsabilidad                                          |
+| ----------- | -------------------------------------------------------- |
+| `app/`      | Configuración general, proveedores, estilos y rutas.     |
+| `pages/`    | Composición de las páginas.                              |
+| `widgets/`  | Bloques completos de interfaz.                           |
+| `features/` | Funcionalidades e interacciones con el usuario.          |
+| `entities/` | Entidades y lógica de dominio.                           |
 | `shared/`   | Componentes, utilidades, hooks y recursos reutilizables. |
 
 ### Reglas arquitectónicas
@@ -53,6 +53,16 @@ Se utiliza **Feature-Sliced Design (FSD) simplificado**.
 6. No crear carpetas o módulos vacíos sin una necesidad real.
 7. Cada funcionalidad debe tener una ubicación claramente definida.
 8. Favorecer componentes pequeños, reutilizables y con responsabilidades específicas.
+
+### Reglas de importación
+
+1. Cada slice o segmento expone su API pública mediante un archivo de barril (`index.ts`).
+2. Entre módulos distintos, importar siempre desde el barril usando el alias `@/` (apunta a `src/`).
+   - Correcto: `import { HomePage } from '@/pages/home'`
+   - Incorrecto: `import { HomePage } from '../../pages/home/ui/HomePage'`
+3. No usar rutas relativas que suban de carpeta (`../`) para cruzar módulos.
+4. Dentro de un mismo slice, usar rutas relativas cortas (`./`) y no importar el propio barril, para evitar dependencias circulares.
+5. El alias está configurado en `apps/web/tsconfig.app.json` (`paths`) y en `apps/web/vite.config.ts` (`resolve.alias`); ambos deben mantenerse sincronizados.
 
 ## 4. Sistema de diseño
 
@@ -83,3 +93,17 @@ Se utiliza **Feature-Sliced Design (FSD) simplificado**.
 > La prioridad es construir una aplicación bien organizada, comprensible y escalable, evitando la complejidad innecesaria.
 >
 > No implementar soluciones sobredimensionadas para problemas que todavía no existen.
+
+## Git y control de versiones
+
+El proyecto utiliza Git y GitHub.
+
+Se debe seguir obligatoriamente la Skill `git-workflow`
+para todas las operaciones relacionadas con Git.
+
+Nunca trabajar directamente sobre main.
+
+Todos los cambios deben pasar por ramas independientes
+y Pull Requests revisados por el usuario.
+
+Claude no tiene autorización para fusionar Pull Requests.
