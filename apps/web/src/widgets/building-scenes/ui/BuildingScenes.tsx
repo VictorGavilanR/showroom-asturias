@@ -16,9 +16,15 @@ import { AerialHotspots, type UnitSelection } from './AerialHotspots'
 import { FloorHotspots, type FloorSelection } from './FloorHotspots'
 
 import { AERIAL_RENDER_SIZE, AERIAL_SUBJECT_BOUNDS } from '../model/aerial-hotspots'
-import { FRONT_RENDER_SIZE, FRONT_SUBJECT_BOUNDS } from '../model/floor-hotspots'
+import {
+  FRONT_RENDER_SIZE,
+  FRONT_SUBJECT_BOUNDS,
+  floorSubjectBounds,
+} from '../model/floor-hotspots'
 import {
   type FocusArea,
+  type LayerRect,
+  type ReframeFocus,
   type SubjectBounds,
   IDENTITY_REFRAME,
   type Reframe,
@@ -68,6 +74,56 @@ const renderAspect: Record<SceneId, number> = {
 const subjectBounds: Record<SceneId, SubjectBounds> = {
   front: FRONT_SUBJECT_BOUNDS,
   aerial: AERIAL_SUBJECT_BOUNDS,
+}
+
+/**
+ * Smallest scale of the front render on phones with a floor open: it fills the free
+ * width, so the facade stays legible even when the area above the sheet is very short.
+ */
+const COMPACT_FRONT_MIN_SCALE = 0.45
+
+/** On-screen soft edge (px) of a reframed render, blending it into the blurred backdrop. */
+const RENDER_FEATHER = 40
+
+/** Linear mask fading `size` px in at both ends of the element along `direction`. */
+function featherMask(direction: 'right' | 'bottom', size: number): CSSProperties {
+  const mask = `linear-gradient(to ${direction}, transparent, black ${size}px, black calc(100% - ${size}px), transparent)`
+  return { maskImage: mask, WebkitMaskImage: mask }
+}
+
+type RenderClip = {
+  box: CSSProperties
+  horizontal: CSSProperties
+  vertical: CSSProperties
+  stage: CSSProperties
+}
+
+const UNCLIPPED: RenderClip = {
+  box: { inset: 0 },
+  horizontal: {},
+  vertical: {},
+  stage: { inset: 0 },
+}
+
+/**
+ * Keeps only the reframed render, with feathered edges, so it blends into the blurred
+ * backdrop and the rest of the stage (video remnants) never shows. `box` is placed on the
+ * render rect (wrapper coordinates) and masked per axis on nested elements, so the masks
+ * intersect; `stage` puts the layer-sized stage container back where it was.
+ */
+function renderClip(
+  rect: LayerRect | undefined,
+  scale: number,
+  layout: ScenesLayout | null,
+): RenderClip {
+  if (!rect || !layout || scale <= 0) return UNCLIPPED
+  const size = RENDER_FEATHER / scale
+  return {
+    box: { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
+    horizontal: featherMask('right', Math.min(size, rect.width / 2)),
+    vertical: featherMask('bottom', Math.min(size, rect.height / 2)),
+    stage: { left: -rect.left, top: -rect.top, width: layout.width, height: layout.height },
+  }
 }
 
 /** Soft edge (px) between the sharp focus area and the blurred surroundings. */
@@ -309,12 +365,19 @@ export function BuildingScenes({
     const area = areaOf(id)
     if (!area || !layout) return IDENTITY_REFRAME
     const transition = sceneTransitions[id]
+    const selectedFloor = floorSelection?.selectedFloor
+    // Phones with a floor open: the facade fills the width, centred on the selected floor.
+    const focus: ReframeFocus | undefined =
+      area.isCompact && transition.to === 'front' && selectedFloor
+        ? { bounds: floorSubjectBounds[selectedFloor], minScale: COMPACT_FRONT_MIN_SCALE }
+        : undefined
     return reframeTransform(
       transition,
       renderAspect[transition.to],
       subjectBounds[transition.to],
       layout,
       area,
+      focus,
     )
   }
 
@@ -360,7 +423,8 @@ export function BuildingScenes({
         alt=""
         aria-hidden="true"
         className={cn(
-          'pointer-events-none absolute inset-0 size-full scale-110 object-cover blur-2xl brightness-50 transition-opacity duration-700 ease-out motion-reduce:transition-none',
+          // Above the stages below the top one, so none of them can show around the render.
+          'pointer-events-none absolute inset-0 z-5 size-full scale-110 object-cover blur-2xl brightness-50 transition-opacity duration-700 ease-out motion-reduce:transition-none',
           isVignetteVisible ? 'opacity-100' : 'opacity-0',
         )}
       />
@@ -371,6 +435,7 @@ export function BuildingScenes({
         const isRevealed = state === 'revealed'
         const zoom = stageZoom(state, transition.zoom, transition.startZoom)
         const reframe = stageReframe(id, state)
+        const clip = renderClip(reframe.renderRect, reframe.scale, layout)
         const renderStyle = {
           top: `${transition.box.top}%`,
           left: `${transition.box.left}%`,
@@ -381,8 +446,9 @@ export function BuildingScenes({
           <div
             key={id}
             className={cn(
-              'absolute inset-0 transition-opacity duration-500',
-              state === 'hidden' ? 'opacity-0' : 'opacity-100',
+              // Visibility too: some mobile browsers keep painting videos in faded-out layers.
+              'absolute inset-0 transition-[opacity,visibility] duration-500',
+              state === 'hidden' ? 'invisible opacity-0' : 'visible opacity-100',
               top === id ? 'z-10' : 'z-0',
             )}
           >
@@ -394,61 +460,67 @@ export function BuildingScenes({
                 state === 'priming' ? 'transition-none' : 'transition-transform duration-700',
               )}
             >
-              <div
-                ref={id === TRANSITION_IDS[0] ? stageRef : undefined}
-                className={cn(
-                  'absolute top-1/2 left-1/2 aspect-video w-[max(100%,calc(100svh*16/9))] -translate-x-1/2 -translate-y-1/2 ease-out',
-                  // Priming must apply instantly; every other change animates.
-                  state === 'priming' ? 'transition-none' : 'transition-[scale] duration-1200',
-                )}
-                style={{ transformOrigin: zoom.origin, scale: String(zoom.scale) }}
-              >
-                <BackgroundVideo
-                  ref={(element) => {
-                    videoRefs.current[id] = element
-                  }}
-                  webmSrc={transition.video.webm}
-                  mp4Src={transition.video.mp4}
-                  preload="auto"
-                  onEnded={() => {
-                    if (playingRef.current === id) reveal(id)
-                  }}
-                />
-                <img
-                  src={transition.render.src}
-                  alt={transition.render.alt}
-                  style={renderStyle}
-                  className={cn(
-                    'absolute max-w-none transition-opacity duration-1200 ease-in-out',
-                    isRevealed ? 'opacity-100' : 'opacity-0',
-                  )}
-                />
-                {transition.nightRender && (
-                  <img
-                    src={transition.nightRender.src}
-                    alt={transition.nightRender.alt}
-                    style={renderStyle}
-                    className={cn(
-                      'absolute max-w-none transition-opacity duration-1000 ease-in-out',
-                      isRevealed && isNight ? 'opacity-100' : 'opacity-0',
-                    )}
-                  />
-                )}
-                {floorSelection && transition.to === 'front' && (
-                  <FloorHotspots
-                    {...floorSelection}
-                    isVisible={isRevealed && top === id}
-                    style={renderStyle}
-                  />
-                )}
-                {floorSelection && transition.to === 'aerial' && (
-                  <AerialHotspots
-                    {...floorSelection}
-                    isVisible={isRevealed && top === id}
-                    style={renderStyle}
-                    pixelScale={aerialPixelScale(transition, reframe)}
-                  />
-                )}
+              <div style={{ ...clip.box, ...clip.horizontal }} className="absolute">
+                <div style={clip.vertical} className="absolute inset-0">
+                  <div style={clip.stage} className="absolute">
+                    <div
+                      ref={id === TRANSITION_IDS[0] ? stageRef : undefined}
+                      className={cn(
+                        'absolute top-1/2 left-1/2 aspect-video w-[max(100%,calc(100svh*16/9))] -translate-x-1/2 -translate-y-1/2 ease-out',
+                        // Priming must apply instantly; every other change animates.
+                        state === 'priming' ? 'transition-none' : 'transition-[scale] duration-1200',
+                      )}
+                      style={{ transformOrigin: zoom.origin, scale: String(zoom.scale) }}
+                    >
+                      <BackgroundVideo
+                        ref={(element) => {
+                          videoRefs.current[id] = element
+                        }}
+                        webmSrc={transition.video.webm}
+                        mp4Src={transition.video.mp4}
+                        preload="auto"
+                        onEnded={() => {
+                          if (playingRef.current === id) reveal(id)
+                        }}
+                      />
+                      <img
+                        src={transition.render.src}
+                        alt={transition.render.alt}
+                        style={renderStyle}
+                        className={cn(
+                          'absolute max-w-none transition-opacity duration-1200 ease-in-out',
+                          isRevealed ? 'opacity-100' : 'opacity-0',
+                        )}
+                      />
+                      {transition.nightRender && (
+                        <img
+                          src={transition.nightRender.src}
+                          alt={transition.nightRender.alt}
+                          style={renderStyle}
+                          className={cn(
+                            'absolute max-w-none transition-opacity duration-1000 ease-in-out',
+                            isRevealed && isNight ? 'opacity-100' : 'opacity-0',
+                          )}
+                        />
+                      )}
+                      {floorSelection && transition.to === 'front' && (
+                        <FloorHotspots
+                          {...floorSelection}
+                          isVisible={isRevealed && top === id}
+                          style={renderStyle}
+                        />
+                      )}
+                      {floorSelection && transition.to === 'aerial' && (
+                        <AerialHotspots
+                          {...floorSelection}
+                          isVisible={isRevealed && top === id}
+                          style={renderStyle}
+                          pixelScale={aerialPixelScale(transition, reframe)}
+                        />
+                      )}
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>

@@ -244,6 +244,14 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
+  /* Phones (below sm and landscape phones): everything sized in rem gets more compact.
+     Breakpoints are unaffected, media queries resolve rem against the initial size. */
+  @media (max-width: 639px), (max-height: 500px) {
+    html {
+      font-size: 87.5%;
+    }
+  }
+
   body {
     @apply bg-background text-foreground;
     font-family: var(--font-sans);
