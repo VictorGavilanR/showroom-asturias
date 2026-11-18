@@ -4,7 +4,6 @@ import { ArrowRight, Pointer } from 'lucide-react'
 import type { FloorNumber } from '@/entities/floor'
 import type { TypologyId } from '@/entities/unit'
 import { FloorSelector } from '@/features/select-floor'
-import { ShareQrButton } from '@/features/share-qr'
 import { SceneSwitcher, type SceneId } from '@/features/switch-scene'
 import { FullscreenButton } from '@/features/toggle-fullscreen'
 import { NightModeToggle } from '@/features/toggle-night-mode'
@@ -43,10 +42,15 @@ const VirtualTour = lazy(() =>
 const SIDE_PANEL_QUERY = '(min-width: 48rem), (max-height: 500px)'
 /** Landscape phones (Tailwind `short`): the full-height side panel leaves little room. */
 const SHORT_QUERY = '(max-height: 500px)'
-/** Space kept clear below the top toolbar on mobile, in px (`top-20`, as on desktop). */
-const MOBILE_TOP_CLEARANCE = 80
-/** Space kept clear above the scene switcher (and its hint), in px. */
-const BOTTOM_CLEARANCE = 100
+/** Space kept clear below the top toolbar on mobile, in rem (`top-20`, as on desktop). */
+const MOBILE_TOP_CLEARANCE = 5
+/** Space kept clear above the scene switcher (and its hint), in rem. */
+const BOTTOM_CLEARANCE = 6.25
+
+/** Rem to px, following the root font size (smaller on phones, see `global.css`). */
+function remToPx(rem: number) {
+  return rem * Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
+}
 /**
  * Viewports where the cover-cropped aerial render hides part of the roof: portrait
  * screens (sides cropped) and landscape phones (roof under the floor list).
@@ -61,12 +65,14 @@ const AERIAL_FIT_QUERY = '(orientation: portrait), (max-height: 500px)'
 function measureFocusArea(panel: HTMLElement): FocusArea {
   const rect = panel.getBoundingClientRect()
   if (window.matchMedia(SHORT_QUERY).matches) {
+    // The panel starts below the toolbar.
     return {
       left: 0,
-      top: MOBILE_TOP_CLEARANCE,
+      top: rect.top,
       right: rect.left,
       bottom: window.innerHeight,
       minScale: 0,
+      isCompact: true,
     }
   }
   if (window.matchMedia(SIDE_PANEL_QUERY).matches) {
@@ -74,10 +80,11 @@ function measureFocusArea(panel: HTMLElement): FocusArea {
   }
   return {
     left: 0,
-    top: MOBILE_TOP_CLEARANCE,
+    top: remToPx(MOBILE_TOP_CLEARANCE),
     right: window.innerWidth,
     bottom: rect.top,
     minScale: 0,
+    isCompact: true,
   }
 }
 
@@ -91,9 +98,9 @@ function measureAerialFitArea(floorList: HTMLElement): FocusArea | null {
   const right = floorList.offsetWidth > 0 ? floorList.offsetLeft : window.innerWidth
   return {
     left: 0,
-    top: MOBILE_TOP_CLEARANCE,
+    top: remToPx(MOBILE_TOP_CLEARANCE),
     right,
-    bottom: window.innerHeight - BOTTOM_CLEARANCE,
+    bottom: window.innerHeight - remToPx(BOTTOM_CLEARANCE),
     minScale: 0,
   }
 }
@@ -217,7 +224,6 @@ export function HomePage() {
             className="animate-in fade-in [--tw-animation-duration:500ms]"
           />
         )}
-        <ShareQrButton />
         <FullscreenButton />
       </div>
 
@@ -313,7 +319,7 @@ export function HomePage() {
         <div
           ref={floorPanelRef}
           className={cn(
-            'absolute inset-x-0 bottom-0 z-40 flex max-h-[calc(62svh+4rem)] flex-col gap-2 md:inset-x-auto md:top-20 md:right-[calc(max(1rem,env(safe-area-inset-right))+60px)] md:bottom-24 md:max-h-none md:w-[380px] short:inset-x-auto short:top-20 short:right-[calc(max(1rem,env(safe-area-inset-right))+60px)] short:safe-bottom-3 short:max-h-none short:w-[min(360px,45vw)]',
+            'absolute inset-x-0 bottom-0 z-40 flex max-h-[calc(62svh+4rem)] flex-col gap-2 md:inset-x-auto md:top-20 md:right-[calc(max(1rem,env(safe-area-inset-right))+3.75rem)] md:bottom-24 md:max-h-none md:w-[380px] short:inset-x-auto short:top-20 short:right-[calc(max(1rem,env(safe-area-inset-right))+3.75rem)] short:safe-bottom-3 short:max-h-none short:w-[min(22.5rem,45vw)]',
             controlsVisibility(isCinematicPlaying),
           )}
           inert={isCinematicPlaying}
@@ -361,7 +367,7 @@ export function HomePage() {
           className={cn(
             'absolute safe-bottom-6 left-1/2 z-30 flex w-max max-w-[calc(100%-2rem)] -translate-x-1/2 flex-col items-center gap-3',
             // Landscape phones: hint beside the switcher, both clear of the floor list.
-            'short:flex-row short:max-w-[calc(100%-2*(max(1rem,env(safe-area-inset-right))+60px))]',
+            'short:flex-row short:max-w-[calc(100%-2*(max(1rem,env(safe-area-inset-right))+3.75rem))]',
             // On mobile and landscape phones the open floor panel owns the screen.
             isFloorPickerVisible && selectedFloor && 'max-md:hidden short:hidden',
             controlsVisibility(isCinematicPlaying),

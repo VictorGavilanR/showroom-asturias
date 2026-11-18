@@ -1,6 +1,6 @@
 import type { FloorNumber } from '@/entities/floor'
 
-import { subjectBoundsOf } from './reframe'
+import { type SubjectBounds, subjectBoundsOf } from './reframe'
 
 /** Pixel size of the front render the polygons were traced on (day and night share the framing). */
 export const FRONT_RENDER_SIZE = { width: 2000, height: 1299 } as const
@@ -27,6 +27,14 @@ export const FRONT_SUBJECT_BOUNDS = subjectBoundsOf(
   Object.values(floorPolygons).flat(),
   FRONT_RENDER_SIZE,
 )
+
+/** Bounds of each floor on the front render, e.g. to centre the selected floor. */
+export const floorSubjectBounds = Object.fromEntries(
+  Object.entries(floorPolygons).map(([floor, polygon]) => [
+    floor,
+    subjectBoundsOf(polygon, FRONT_RENDER_SIZE),
+  ]),
+) as Record<FloorNumber, SubjectBounds>
 
 const toPoints = (polygon: readonly Point[]) => polygon.map(([x, y]) => `${x},${y}`).join(' ')
 

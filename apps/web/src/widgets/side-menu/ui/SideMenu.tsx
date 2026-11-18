@@ -43,7 +43,7 @@ const socialLinks: SocialLink[] = [
 
 function SectionLabel({ children }: { children: ReactNode }) {
   return (
-    <p className="text-caption px-3 pb-2 font-semibold tracking-[0.14em] text-muted-foreground uppercase">
+    <p className="text-caption px-3 pb-2 short:pb-1 font-semibold tracking-[0.14em] text-muted-foreground uppercase">
       {children}
     </p>
   )
@@ -61,7 +61,7 @@ function MenuItem({ icon, isPending = false, children, className, ...props }: Me
       type="button"
       disabled={isPending}
       className={cn(
-        'group flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors outline-none',
+        'group flex w-full items-center gap-3 rounded-lg px-3 py-2.5 short:py-1 text-left transition-colors outline-none',
         'hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50',
         'disabled:cursor-not-allowed disabled:hover:bg-transparent',
         className,
@@ -70,7 +70,7 @@ function MenuItem({ icon, isPending = false, children, className, ...props }: Me
     >
       <span
         className={cn(
-          'flex size-11 shrink-0 items-center justify-center rounded-md bg-secondary text-secondary-foreground shadow-xs transition-colors [&_svg]:size-5',
+          'flex size-11 short:size-9 shrink-0 items-center justify-center rounded-md bg-secondary text-secondary-foreground shadow-xs transition-colors [&_svg]:size-5',
           'group-hover:bg-primary group-hover:text-primary-foreground',
           'group-disabled:bg-muted group-disabled:text-muted-foreground group-disabled:group-hover:bg-muted',
         )}
@@ -110,17 +110,17 @@ export function SideMenu({ onGoHome, onOpenLocation }: SideMenuProps) {
         </Button>
       </SheetTrigger>
 
-      <SheetContent side="left" className="glass glass-strong gap-0 overflow-y-auto border-y-0 border-l-0 bg-(--glass-bg) shadow-(--glass-shadow) p-0 sm:max-w-xs">
-        <SheetHeader className="gap-3 border-b px-6 pt-8 pb-6">
-          <img src={logoImage} alt="Asturias 3 Departamentos" className="w-40" />
-          <span aria-hidden="true" className="h-0.5 w-10 rounded-full bg-brand-secondary" />
+      <SheetContent side="left" className="glass glass-strong gap-0 overflow-y-auto border-y-0 border-l-0 bg-(--glass-bg) shadow-(--glass-shadow) p-0 w-[min(20rem,85vw)] sm:max-w-none">
+        <SheetHeader className="gap-3 border-b px-6 pt-8 pb-6 short:gap-1.5 short:pt-3 short:pb-3">
+          <img src={logoImage} alt="Asturias 3 Departamentos" className="w-40 short:w-24" />
+          <span aria-hidden="true" className="h-0.5 w-10 rounded-full bg-brand-secondary short:hidden" />
           <SheetTitle className="sr-only">Menú</SheetTitle>
           <SheetDescription className="text-body-sm">
             Barrio Valle Noble · Departamentos de 2 y 3 dormitorios
           </SheetDescription>
         </SheetHeader>
 
-        <nav aria-label="Principal" className="px-3 pt-6">
+        <nav aria-label="Principal" className="px-3 pt-6 short:pt-2">
           <SectionLabel>Navegación</SectionLabel>
           <ul className="flex flex-col gap-1">
             <li>
@@ -148,19 +148,21 @@ export function SideMenu({ onGoHome, onOpenLocation }: SideMenuProps) {
           </ul>
         </nav>
 
-        <SheetFooter className="mt-auto gap-3 border-t px-6 py-6">
-          <SectionLabel>Contacto</SectionLabel>
+        <SheetFooter className="mt-auto gap-3 border-t px-6 py-6 short:gap-2 short:py-3">
+          <div className="short:hidden">
+            <SectionLabel>Contacto</SectionLabel>
+          </div>
           <ul className="flex flex-wrap gap-2" aria-label="Redes sociales y contacto">
             {socialLinks.map(({ label, href, Icon }) => (
               <li key={label}>
                 {href ? (
-                  <Button variant="secondary" size="icon-xl" className="shadow-xs hover:bg-primary hover:text-primary-foreground" asChild>
+                  <Button variant="secondary" size="icon-xl" className="shadow-xs short:size-10 hover:bg-primary hover:text-primary-foreground" asChild>
                     <a href={href} target="_blank" rel="noopener noreferrer" aria-label={label} title={label}>
                       <Icon />
                     </a>
                   </Button>
                 ) : (
-                  <Button variant="secondary" size="icon-xl" disabled aria-label={label} title={label}>
+                  <Button variant="secondary" size="icon-xl" className="short:size-10" disabled aria-label={label} title={label}>
                     <Icon />
                   </Button>
                 )}
