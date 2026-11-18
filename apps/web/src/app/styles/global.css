@@ -13,6 +13,9 @@
 /* 2. Dark mode variant */
 @custom-variant dark (&:is(.dark *));
 
+/* Short viewports (phones in landscape): compact layouts. */
+@custom-variant short (@media (max-height: 500px));
+
 /* ============================================
    3. DESIGN TOKENS — LIGHT MODE
 ============================================ */
@@ -386,6 +389,36 @@
   --glass-bg: var(--glass-bg-strong);
 }
 
+/*
+ * Safe-area aware offsets for floating overlays (notch, home indicator).
+ * `safe-top-4` = at least 1rem, or the device inset when larger.
+ * Requires `viewport-fit=cover` in the viewport meta.
+ */
+@utility safe-top-* {
+  top: max(--spacing(--value(integer)), env(safe-area-inset-top));
+}
+
+@utility safe-bottom-* {
+  bottom: max(--spacing(--value(integer)), env(safe-area-inset-bottom));
+}
+
+@utility safe-left-* {
+  left: max(--spacing(--value(integer)), env(safe-area-inset-left));
+}
+
+@utility safe-right-* {
+  right: max(--spacing(--value(integer)), env(safe-area-inset-right));
+}
+
+@utility safe-inset-x-* {
+  left: max(--spacing(--value(integer)), env(safe-area-inset-left));
+  right: max(--spacing(--value(integer)), env(safe-area-inset-right));
+}
+
+@utility safe-pb-* {
+  padding-bottom: max(--spacing(--value(integer)), env(safe-area-inset-bottom));
+}
+
 @layer utilities {
   .scrollbar-thin {
     scrollbar-width: thin;
@@ -404,6 +437,14 @@
 
   .scrollbar-thin::-webkit-scrollbar-track {
     background: transparent;
+  }
+
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
   }
 }
 

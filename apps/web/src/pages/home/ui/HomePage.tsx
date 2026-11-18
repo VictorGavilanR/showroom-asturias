@@ -75,24 +75,24 @@ export function HomePage() {
   }
 
   return (
-    <main className="relative isolate flex min-h-svh items-center justify-center overflow-hidden px-4">
+    <main className="relative isolate flex min-h-svh items-center justify-center overflow-hidden px-4 short:py-4">
       {isExploring && (
         <header
           className={cn(
-            'absolute top-4 left-4 z-30 flex items-center gap-2 animate-in fade-in duration-700',
+            'absolute safe-top-4 safe-left-4 z-30 flex items-center gap-2 animate-in fade-in duration-700',
             controlsVisibility(isCinematicPlaying),
           )}
           inert={isCinematicPlaying}
         >
           <SideMenu onGoHome={goToFacade} onOpenLocation={() => setIsLocationOpen(true)} />
-          <div className="glass flex h-12 items-center rounded-md px-4">
+          <div className="glass hidden h-12 items-center rounded-md px-4 sm:flex">
             <img src={logoImage} alt="Asturias 3 Departamentos" className="h-8 w-auto" />
           </div>
         </header>
       )}
 
       <div
-        className={cn('absolute top-4 right-4 z-30 flex gap-2', controlsVisibility(isCinematicPlaying))}
+        className={cn('absolute safe-top-4 safe-right-4 z-30 flex gap-2', controlsVisibility(isCinematicPlaying))}
         inert={isCinematicPlaying}
       >
         {isSceneVisible && activeScene === 'front' && (
@@ -126,7 +126,7 @@ export function HomePage() {
 
       <section
         className={cn(
-          'flex max-w-2xl flex-col items-center gap-6 text-center transition-opacity duration-500',
+          'flex max-w-2xl flex-col items-center gap-6 text-center transition-opacity duration-500 short:gap-3',
           isExploring && 'pointer-events-none opacity-0',
         )}
         inert={isExploring}
@@ -141,13 +141,13 @@ export function HomePage() {
           <img
             src={logoImage}
             alt="Asturias 3 Departamentos"
-            className="w-72 drop-shadow-[0_2px_16px_rgb(255_255_255/0.9)] sm:w-96 md:w-md"
+            className="w-[min(18rem,80vw)] drop-shadow-[0_2px_16px_rgb(255_255_255/0.9)] sm:w-96 md:w-md short:w-56"
           />
         </h1>
 
         <div className="flex flex-col items-center gap-4 animate-in fade-in slide-in-from-bottom-3 delay-700 duration-1000 fill-mode-backwards">
           <span aria-hidden="true" className="h-0.5 w-12 rounded-full bg-brand-secondary" />
-          <p className="text-body text-lg text-primary sm:text-xl">
+          <p className="text-body text-lg text-primary sm:text-xl short:text-base">
             Nuevo edificio en barrio Valle Noble.
             <br />
             <span className="font-heading font-bold">Departamentos de 2 y 3 dormitorios</span>
@@ -157,7 +157,7 @@ export function HomePage() {
         <Button
           size="lg"
           onClick={startExploring}
-          className="group h-14 gap-3 px-10 text-lg font-semibold shadow-lg transition-all animate-in fade-in slide-in-from-bottom-3 [--tw-animation-delay:1000ms] [--tw-animation-duration:1000ms] fill-mode-backwards hover:-translate-y-0.5 hover:shadow-xl"
+          className="group h-14 gap-3 px-10 text-lg short:h-12 font-semibold shadow-lg transition-all animate-in fade-in slide-in-from-bottom-3 [--tw-animation-delay:1000ms] [--tw-animation-duration:1000ms] fill-mode-backwards hover:-translate-y-0.5 hover:shadow-xl"
         >
           Explorar el edificio
           <ArrowRight className="size-5 transition-transform group-hover:translate-x-1" />
@@ -174,26 +174,34 @@ export function HomePage() {
       />
 
       {isFloorPickerVisible && (
+        // The wrapper reserves the free band between the top toolbar and the bottom
+        // switcher; the list scrolls when it does not fit. On mobile, while a floor is
+        // open, the horizontal strip above the sheet replaces it.
         <div
           data-floor-panel-safe
           className={cn(
-            'absolute top-1/2 right-4 z-30 -translate-y-1/2 animate-in fade-in slide-in-from-right-4 [--tw-animation-duration:600ms]',
+            'pointer-events-none absolute top-20 safe-right-4 bottom-36 z-30 flex flex-col justify-center animate-in fade-in slide-in-from-right-4 [--tw-animation-duration:600ms]',
+            selectedFloor ? 'max-md:hidden md:short:bottom-4' : 'short:bottom-4',
             controlsVisibility(isCinematicPlaying),
           )}
           inert={isCinematicPlaying}
         >
-          <FloorSelector {...floorSelection} />
+          <FloorSelector {...floorSelection} className="pointer-events-auto" />
         </div>
       )}
 
       {isFloorPickerVisible && selectedFloor && (
+        // Below md: floor strip + bottom sheet. From md up: side panel left of the floor list.
         <div
           className={cn(
-            'absolute top-20 right-[76px] bottom-24 z-30 flex w-[380px] max-sm:inset-x-2 max-sm:top-auto max-sm:bottom-2 max-sm:h-[62svh] max-sm:w-auto',
+            'absolute inset-x-0 bottom-0 z-40 flex max-h-[calc(62svh+4rem)] flex-col gap-2 md:inset-x-auto md:top-20 md:right-[76px] md:bottom-24 md:max-h-none md:w-[380px]',
             controlsVisibility(isCinematicPlaying),
           )}
           inert={isCinematicPlaying}
         >
+          <div data-floor-panel-safe className="flex justify-center px-4 md:hidden">
+            <FloorSelector {...floorSelection} orientation="horizontal" />
+          </div>
           <FloorPanel
             key={selectedFloor}
             floor={selectedFloor}
@@ -204,7 +212,7 @@ export function HomePage() {
                 typologyId: unit.typology.id,
               })
             }
-            className="w-full"
+            className="min-h-0 w-full flex-1"
           />
         </div>
       )}
@@ -212,7 +220,9 @@ export function HomePage() {
       {isSceneVisible && (
         <div
           className={cn(
-            'absolute bottom-6 left-1/2 z-30 flex w-max max-w-[calc(100%-2rem)] -translate-x-1/2 flex-col items-center gap-3',
+            'absolute safe-bottom-6 left-1/2 z-30 flex w-max max-w-[calc(100%-2rem)] -translate-x-1/2 flex-col items-center gap-3',
+            // On mobile the open floor sheet owns the bottom of the screen.
+            isFloorPickerVisible && selectedFloor && 'max-md:hidden',
             controlsVisibility(isCinematicPlaying),
           )}
           inert={isCinematicPlaying}
@@ -222,7 +232,12 @@ export function HomePage() {
             duration={9000}
             className="delay-1500 fill-mode-backwards"
           >
-            Toca o pasa el cursor sobre el edificio para ver detalles
+            <span className="[@media(hover:hover)]:hidden">
+              Toca un piso del edificio para ver detalles
+            </span>
+            <span className="[@media(hover:none)]:hidden">
+              Pasa el cursor sobre el edificio para ver detalles
+            </span>
           </FloatingHint>
           <SceneSwitcher
             activeScene={activeScene}

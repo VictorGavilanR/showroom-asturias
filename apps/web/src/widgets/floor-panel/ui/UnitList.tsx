@@ -40,7 +40,7 @@ export function UnitList({ units, hoveredUnitId, onHoverUnit, onSelectUnit }: Un
               <span className="font-heading text-sm leading-none font-bold text-foreground">
                 {unit.code}
               </span>
-              <span className="mt-0.5 text-[0.625rem] leading-none text-muted-foreground">
+              <span className="mt-0.5 text-xs leading-none text-muted-foreground">
                 {unit.typology.id}
               </span>
             </span>

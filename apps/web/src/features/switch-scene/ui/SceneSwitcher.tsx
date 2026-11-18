@@ -48,7 +48,7 @@ export function SceneSwitcher({ activeScene, onSceneChange, className }: SceneSw
             tabIndex={isActive ? 0 : -1}
             onClick={() => onSceneChange(id)}
             className={cn(
-              'h-10 rounded-sm px-5 text-sm font-medium text-secondary-foreground transition-colors outline-none',
+              'h-10 rounded-sm px-3 text-sm sm:px-5 font-medium text-secondary-foreground transition-colors outline-none',
               'focus-visible:ring-[3px] focus-visible:ring-ring/50',
               isActive
                 ? 'bg-primary text-primary-foreground shadow-xs'

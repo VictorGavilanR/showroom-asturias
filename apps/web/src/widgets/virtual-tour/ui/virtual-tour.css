@@ -127,7 +127,6 @@
   animation: tour-pulse 2.6s var(--tour-ease) infinite;
 }
 
-.virtual-tour .tour-hotspot:hover .tour-hotspot__ring,
 .virtual-tour .tour-hotspot:focus-visible .tour-hotspot__ring {
   border-color: var(--brand-secondary);
   background: var(--glass-bg-strong);
@@ -153,7 +152,7 @@
   -webkit-backdrop-filter: blur(var(--glass-blur));
   backdrop-filter: blur(var(--glass-blur));
   color: var(--foreground);
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   letter-spacing: 0.22em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -165,10 +164,35 @@
     transform 0.2s var(--tour-ease);
 }
 
-.virtual-tour .tour-hotspot:hover .tour-hotspot__label,
 .virtual-tour .tour-hotspot:focus-visible .tour-hotspot__label {
   opacity: 1;
   transform: translate(-50%, 0);
+}
+
+/* Hover effects only where a pointer can hover, so taps never leave them stuck. */
+@media (hover: hover) {
+  .virtual-tour .tour-hotspot:hover .tour-hotspot__ring {
+    border-color: var(--brand-secondary);
+    background: var(--glass-bg-strong);
+    transform: scale(1.08);
+  }
+
+  .virtual-tour .tour-hotspot:hover .tour-hotspot__label {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+
+  .virtual-tour .tour-thumb:hover .tour-thumb__image {
+    opacity: 1;
+  }
+}
+
+/* Touch screens have no hover: keep doorway labels visible so destinations are readable. */
+@media (hover: none) {
+  .virtual-tour .tour-hotspot__label {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
 }
 
 .virtual-tour .tour-hint {
@@ -192,10 +216,6 @@
   transition:
     opacity 0.2s ease,
     outline-color 0.2s ease;
-}
-
-.virtual-tour .tour-thumb:hover .tour-thumb__image {
-  opacity: 1;
 }
 
 .virtual-tour .tour-thumb.is-active .tour-thumb__image {

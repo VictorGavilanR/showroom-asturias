@@ -150,7 +150,7 @@ export function SideMenu({ onGoHome, onOpenLocation }: SideMenuProps) {
 
         <SheetFooter className="mt-auto gap-3 border-t px-6 py-6">
           <SectionLabel>Contacto</SectionLabel>
-          <ul className="flex gap-2" aria-label="Redes sociales y contacto">
+          <ul className="flex flex-wrap gap-2" aria-label="Redes sociales y contacto">
             {socialLinks.map(({ label, href, Icon }) => (
               <li key={label}>
                 {href ? (

@@ -26,7 +26,7 @@ function FloatingHint({ children, icon, duration = 7000, className }: FloatingHi
     <div
       role="status"
       className={cn(
-        'glass flex items-center gap-3 rounded-full py-2 pr-2 pl-4 text-sm text-foreground',
+        'glass flex items-center gap-2 rounded-full py-1 pr-1 pl-4 text-sm text-foreground',
         'animate-in duration-500 fade-in slide-in-from-bottom-2',
         className,
       )}
@@ -37,7 +37,7 @@ function FloatingHint({ children, icon, duration = 7000, className }: FloatingHi
         type="button"
         onClick={() => setIsVisible(false)}
         aria-label="Cerrar aviso"
-        className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors outline-none hover:bg-background hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors outline-none hover:bg-background hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
       >
         <X className="size-3.5" />
       </button>
