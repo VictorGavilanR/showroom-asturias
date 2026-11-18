@@ -28,8 +28,11 @@ const bedroomFilters: { id: BedroomFilter; label: string }[] = [
 
 const statuses: UnitStatus[] = ['available', 'reserved', 'sold']
 
-/** From this width up the panel is a side panel, not a draggable bottom sheet (Tailwind `md`). */
-const SIDE_PANEL_QUERY = '(min-width: 48rem)'
+/**
+ * Where the panel is a side panel, not a draggable bottom sheet: from Tailwind `md` up and
+ * on landscape phones (`short`).
+ */
+const SIDE_PANEL_QUERY = '(min-width: 48rem), (max-height: 500px)'
 /** Drag distance (px) past which releasing the sheet closes it. */
 const CLOSE_DISTANCE = 100
 /** Release speed (px/ms) past which a short flick also closes the sheet. */
@@ -42,6 +45,12 @@ type FloorPanelProps = {
   onClose: () => void
   onOpenTour?: (unit: Unit) => void
   className?: string
+  /** Controlled unit selection (e.g. synced with the aerial roof); internal when omitted. */
+  selectedUnitId?: string | null
+  onSelectedUnitChange?: (unitId: string | null) => void
+  /** Controlled unit hover; internal when omitted. */
+  hoveredUnitId?: string | null
+  onHoveredUnitChange?: (unitId: string | null) => void
 }
 
 /**
@@ -52,11 +61,24 @@ type FloorPanelProps = {
  * Clicking outside closes it, except on elements marked with `data-floor-panel-safe`
  * (floor list, building floors) and inside dialogs opened from it.
  */
-export function FloorPanel({ floor, onClose, onOpenTour, className }: FloorPanelProps) {
+export function FloorPanel({
+  floor,
+  onClose,
+  onOpenTour,
+  className,
+  selectedUnitId: controlledSelectedUnitId,
+  onSelectedUnitChange,
+  hoveredUnitId: controlledHoveredUnitId,
+  onHoveredUnitChange,
+}: FloorPanelProps) {
   const plan = getFloorPlan(floor)
   const [bedroomFilter, setBedroomFilter] = useState<BedroomFilter>('all')
-  const [hoveredUnitId, setHoveredUnitId] = useState<string | null>(null)
-  const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null)
+  const [internalHoveredUnitId, setInternalHoveredUnitId] = useState<string | null>(null)
+  const [internalSelectedUnitId, setInternalSelectedUnitId] = useState<string | null>(null)
+  const hoveredUnitId =
+    controlledHoveredUnitId !== undefined ? controlledHoveredUnitId : internalHoveredUnitId
+  const selectedUnitId =
+    controlledSelectedUnitId !== undefined ? controlledSelectedUnitId : internalSelectedUnitId
   const panelRef = useRef<HTMLElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const onCloseRef = useRef(onClose)
@@ -111,10 +133,19 @@ export function FloorPanel({ floor, onClose, onOpenTour, className }: FloorPanel
     setDragOffset(0)
   }
 
-  /** Switches between the plan and a unit detail, always starting at the top. */
-  const showUnit = (unitId: string | null) => {
-    setSelectedUnitId(unitId)
+  // Switching between the plan and a unit detail (from here or the roof) starts at the top.
+  useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 })
+  }, [selectedUnitId])
+
+  const showUnit = (unitId: string | null) => {
+    setInternalSelectedUnitId(unitId)
+    onSelectedUnitChange?.(unitId)
+  }
+
+  const hoverUnit = (unitId: string | null) => {
+    setInternalHoveredUnitId(unitId)
+    onHoveredUnitChange?.(unitId)
   }
 
   const matchesFilter = (unit: Unit) =>
@@ -135,7 +166,7 @@ export function FloorPanel({ floor, onClose, onOpenTour, className }: FloorPanel
       ref={panelRef}
       aria-label={`Planta del ${floorLabel(floor)}`}
       className={cn(
-        'glass glass-strong flex flex-col overflow-hidden rounded-t-2xl animate-in duration-500 fade-in slide-in-from-bottom-4 md:rounded-2xl md:slide-in-from-right-4',
+        'glass glass-strong flex flex-col overflow-hidden rounded-t-2xl animate-in duration-500 fade-in slide-in-from-bottom-4 md:rounded-2xl md:slide-in-from-right-4 short:rounded-2xl short:slide-in-from-right-4',
         !isDragging && 'transition-transform duration-200 ease-out',
         className,
       )}
@@ -147,10 +178,10 @@ export function FloorPanel({ floor, onClose, onOpenTour, className }: FloorPanel
         onPointerMove={handleDragMove}
         onPointerUp={handleDragEnd}
         onPointerCancel={handleDragEnd}
-        className="shrink-0 max-md:cursor-grab max-md:touch-none max-md:select-none"
+        className="shrink-0 max-md:not-short:cursor-grab max-md:not-short:touch-none max-md:not-short:select-none"
       >
-      <span aria-hidden="true" className="mx-auto mt-2 block h-1 w-10 rounded-full bg-muted-foreground/40 md:hidden" />
-      <header className="flex items-start justify-between gap-3 border-b border-white/60 px-5 pt-3 pb-4 md:pt-5">
+      <span aria-hidden="true" className="mx-auto mt-2 block h-1 w-10 rounded-full bg-muted-foreground/40 md:hidden short:hidden" />
+      <header className="flex items-start justify-between gap-3 border-b border-white/60 px-5 pt-3 pb-4 md:pt-5 short:pt-3 short:pb-3">
         <div>
           <p className="text-caption font-semibold tracking-[0.14em] text-muted-foreground uppercase">
             Planta
@@ -209,7 +240,7 @@ export function FloorPanel({ floor, onClose, onOpenTour, className }: FloorPanel
                 plan={plan}
                 isUnitDimmed={(unit) => !matchesFilter(unit)}
                 hoveredUnitId={hoveredUnitId}
-                onHoverUnit={setHoveredUnitId}
+                onHoverUnit={hoverUnit}
                 onSelectUnit={showUnit}
               />
               <ul className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1" aria-label="Leyenda">
@@ -228,7 +259,7 @@ export function FloorPanel({ floor, onClose, onOpenTour, className }: FloorPanel
             <UnitList
               units={visibleUnits}
               hoveredUnitId={hoveredUnitId}
-              onHoverUnit={setHoveredUnitId}
+              onHoverUnit={hoverUnit}
               onSelectUnit={showUnit}
             />
 
