@@ -42,6 +42,12 @@ type FloorPanelProps = {
   onClose: () => void
   onOpenTour?: (unit: Unit) => void
   className?: string
+  /** Controlled unit selection (e.g. synced with the aerial roof); internal when omitted. */
+  selectedUnitId?: string | null
+  onSelectedUnitChange?: (unitId: string | null) => void
+  /** Controlled unit hover; internal when omitted. */
+  hoveredUnitId?: string | null
+  onHoveredUnitChange?: (unitId: string | null) => void
 }
 
 /**
@@ -52,11 +58,24 @@ type FloorPanelProps = {
  * Clicking outside closes it, except on elements marked with `data-floor-panel-safe`
  * (floor list, building floors) and inside dialogs opened from it.
  */
-export function FloorPanel({ floor, onClose, onOpenTour, className }: FloorPanelProps) {
+export function FloorPanel({
+  floor,
+  onClose,
+  onOpenTour,
+  className,
+  selectedUnitId: controlledSelectedUnitId,
+  onSelectedUnitChange,
+  hoveredUnitId: controlledHoveredUnitId,
+  onHoveredUnitChange,
+}: FloorPanelProps) {
   const plan = getFloorPlan(floor)
   const [bedroomFilter, setBedroomFilter] = useState<BedroomFilter>('all')
-  const [hoveredUnitId, setHoveredUnitId] = useState<string | null>(null)
-  const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null)
+  const [internalHoveredUnitId, setInternalHoveredUnitId] = useState<string | null>(null)
+  const [internalSelectedUnitId, setInternalSelectedUnitId] = useState<string | null>(null)
+  const hoveredUnitId =
+    controlledHoveredUnitId !== undefined ? controlledHoveredUnitId : internalHoveredUnitId
+  const selectedUnitId =
+    controlledSelectedUnitId !== undefined ? controlledSelectedUnitId : internalSelectedUnitId
   const panelRef = useRef<HTMLElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const onCloseRef = useRef(onClose)
@@ -111,10 +130,19 @@ export function FloorPanel({ floor, onClose, onOpenTour, className }: FloorPanel
     setDragOffset(0)
   }
 
-  /** Switches between the plan and a unit detail, always starting at the top. */
-  const showUnit = (unitId: string | null) => {
-    setSelectedUnitId(unitId)
+  // Switching between the plan and a unit detail (from here or the roof) starts at the top.
+  useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 })
+  }, [selectedUnitId])
+
+  const showUnit = (unitId: string | null) => {
+    setInternalSelectedUnitId(unitId)
+    onSelectedUnitChange?.(unitId)
+  }
+
+  const hoverUnit = (unitId: string | null) => {
+    setInternalHoveredUnitId(unitId)
+    onHoveredUnitChange?.(unitId)
   }
 
   const matchesFilter = (unit: Unit) =>
@@ -209,7 +237,7 @@ export function FloorPanel({ floor, onClose, onOpenTour, className }: FloorPanel
                 plan={plan}
                 isUnitDimmed={(unit) => !matchesFilter(unit)}
                 hoveredUnitId={hoveredUnitId}
-                onHoverUnit={setHoveredUnitId}
+                onHoverUnit={hoverUnit}
                 onSelectUnit={showUnit}
               />
               <ul className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1" aria-label="Leyenda">
@@ -228,7 +256,7 @@ export function FloorPanel({ floor, onClose, onOpenTour, className }: FloorPanel
             <UnitList
               units={visibleUnits}
               hoveredUnitId={hoveredUnitId}
-              onHoverUnit={setHoveredUnitId}
+              onHoverUnit={hoverUnit}
               onSelectUnit={showUnit}
             />
 

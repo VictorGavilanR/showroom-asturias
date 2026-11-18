@@ -1,11 +1,29 @@
-import { type Ref, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import {
+  type CSSProperties,
+  type Ref,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react'
 
 import type { SceneId } from '@/features/switch-scene'
 import { cn } from '@/shared/lib/utils'
 import { BackgroundVideo, CinematicBars } from '@/shared/ui'
 
+import { AerialHotspots, type UnitSelection } from './AerialHotspots'
 import { FloorHotspots, type FloorSelection } from './FloorHotspots'
 
+import { AERIAL_RENDER_SIZE, AERIAL_SUBJECT_BOUNDS } from '../model/aerial-hotspots'
+import { FRONT_RENDER_SIZE, FRONT_SUBJECT_BOUNDS } from '../model/floor-hotspots'
+import {
+  type FocusArea,
+  type SubjectBounds,
+  IDENTITY_REFRAME,
+  reframeTransform,
+  type ScenesLayout,
+} from '../model/reframe'
 import {
   type StageZoom,
   sceneTransitions,
@@ -38,6 +56,45 @@ function stageZoom(state: StageState, zoom: StageZoom, startZoom?: StageZoom): S
   return { scale: 1, origin: startZoom?.origin ?? zoom.origin }
 }
 
+/** Width / height of each scene's render, used to place it before it has loaded. */
+const renderAspect: Record<SceneId, number> = {
+  front: FRONT_RENDER_SIZE.width / FRONT_RENDER_SIZE.height,
+  aerial: AERIAL_RENDER_SIZE.width / AERIAL_RENDER_SIZE.height,
+}
+
+/** The building inside each scene's render, kept fully visible when the render is reframed. */
+const subjectBounds: Record<SceneId, SubjectBounds> = {
+  front: FRONT_SUBJECT_BOUNDS,
+  aerial: AERIAL_SUBJECT_BOUNDS,
+}
+
+/** Soft edge (px) between the sharp focus area and the blurred surroundings. */
+const VIGNETTE_FEATHER = 56
+
+/**
+ * Frosted surround of the focus area: everything outside it is blurred and darkened, with a
+ * feathered rectangular edge, so the render inside the area stays sharp.
+ */
+function vignetteStyle(area: FocusArea, layout: ScenesLayout): CSSProperties {
+  const left = area.left - layout.left
+  const right = area.right - layout.left
+  const top = area.top - layout.top
+  const bottom = area.bottom - layout.top
+  const f = VIGNETTE_FEATHER
+  // Each band is opaque outside its axis range; their union masks everything outside the area.
+  const mask = [
+    `linear-gradient(to right, black ${left}px, transparent ${left + f}px, transparent ${right - f}px, black ${right}px)`,
+    `linear-gradient(to bottom, black ${top}px, transparent ${top + f}px, transparent ${bottom - f}px, black ${bottom}px)`,
+  ].join(', ')
+  return {
+    background: 'color-mix(in oklab, var(--brand-primary) 40%, transparent)',
+    maskImage: mask,
+    WebkitMaskImage: mask,
+    backdropFilter: 'blur(18px) saturate(120%)',
+    WebkitBackdropFilter: 'blur(18px) saturate(120%)',
+  }
+}
+
 /** Imperative API, called from user events (clicks), so videos start within the gesture. */
 export type BuildingScenesHandle = {
   /** Plays the intro video (only the first time). */
@@ -57,8 +114,16 @@ type BuildingScenesProps = {
   onFirstReveal?: () => void
   /** Called when a cinematic video starts (true) or ends (false). */
   onCinematicChange?: (isPlaying: boolean) => void
-  /** Floor selection shown as clickable areas on the front render. */
-  floorSelection?: FloorSelection
+  /**
+   * Floor selection shown as clickable areas on the front render. On the aerial render
+   * the selected floor's units are shown, synced with the optional unit selection.
+   */
+  floorSelection?: FloorSelection & Partial<UnitSelection>
+  /**
+   * Viewport area left free by the floor panel. While set, the revealed render is moved
+   * and shrunk into it and the screen edges get a vignette.
+   */
+  focusArea?: FocusArea | null
 }
 
 /**
@@ -75,7 +140,10 @@ export function BuildingScenes({
   onFirstReveal,
   onCinematicChange,
   floorSelection,
+  focusArea = null,
 }: BuildingScenesProps) {
+  const rootRef = useRef<HTMLDivElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
   const videoRefs = useRef<Partial<Record<TransitionId, HTMLVideoElement | null>>>({})
   const topRef = useRef<TransitionId>('intro')
   const playingRef = useRef<TransitionId | null>(null)
@@ -86,6 +154,34 @@ export function BuildingScenes({
 
   const [stages, setStages] = useState(initialStages)
   const [top, setTop] = useState<TransitionId>('intro')
+  // Stage shown before the current one: its framing is carried into the next video.
+  const [previousTop, setPreviousTop] = useState<TransitionId | null>(null)
+  const [layout, setLayout] = useState<ScenesLayout | null>(null)
+  // Last focus area, kept so the vignette fades out in place once the panel closes.
+  const [vignetteArea, setVignetteArea] = useState<FocusArea | null>(focusArea)
+  if (focusArea && focusArea !== vignetteArea) setVignetteArea(focusArea)
+
+  // Untransformed geometry of the layer and its stages (all stages share one size).
+  useEffect(() => {
+    const root = rootRef.current
+    const stage = stageRef.current
+    if (!root || !stage) return
+    const measure = () => {
+      const rect = root.getBoundingClientRect()
+      setLayout({
+        left: rect.left,
+        top: rect.top,
+        width: rect.width,
+        height: rect.height,
+        stageWidth: stage.offsetWidth,
+        stageHeight: stage.offsetHeight,
+      })
+    }
+    const observer = new ResizeObserver(measure)
+    observer.observe(root)
+    observer.observe(stage)
+    return () => observer.disconnect()
+  }, [])
 
   useEffect(() => {
     callbacksRef.current = { onFirstReveal, onCinematicChange }
@@ -137,6 +233,7 @@ export function BuildingScenes({
 
   const play = useCallback(
     (id: TransitionId, withVideo: boolean) => {
+      setPreviousTop(topRef.current)
       topRef.current = id
       setTop(id)
       window.clearTimeout(hideTimeoutRef.current)
@@ -195,13 +292,56 @@ export function BuildingScenes({
     (id) => stages[id] === 'playing' || stages[id] === 'priming',
   )
 
+  const reframeOf = (id: TransitionId) => {
+    if (!focusArea || !layout) return IDENTITY_REFRAME
+    const transition = sceneTransitions[id]
+    return reframeTransform(
+      transition,
+      renderAspect[transition.to],
+      subjectBounds[transition.to],
+      layout,
+      focusArea,
+    )
+  }
+
+  /**
+   * - Revealed: moved into the focus area.
+   * - Priming: starts from the previous scene's framing, so the cut stays invisible,
+   *   then eases back to the full frame while the video plays.
+   */
+  const stageReframe = (id: TransitionId, state: StageState) => {
+    if (state === 'revealed') return reframeOf(id)
+    if (state === 'priming' && previousTop && stages[previousTop] === 'revealed')
+      return reframeOf(previousTop)
+    return IDENTITY_REFRAME
+  }
+
+  const isVignetteVisible = focusArea !== null && stages[top] === 'revealed'
+
   return (
     <div
+      ref={rootRef}
       className={cn(
         'absolute inset-0 z-20 overflow-hidden transition-opacity duration-700',
         isActive ? 'opacity-100' : 'pointer-events-none opacity-0',
       )}
     >
+      {/* Backdrop for the reframed stage: a blurred copy of the current render fills the
+          gaps the shrunk stage leaves, so the hero behind never shows through. */}
+      <img
+        src={
+          isNight && sceneTransitions[top].nightRender
+            ? sceneTransitions[top].nightRender.src
+            : sceneTransitions[top].render.src
+        }
+        alt=""
+        aria-hidden="true"
+        className={cn(
+          'pointer-events-none absolute inset-0 size-full scale-110 object-cover blur-2xl brightness-50 transition-opacity duration-700 ease-out motion-reduce:transition-none',
+          isVignetteVisible ? 'opacity-100' : 'opacity-0',
+        )}
+      />
+
       {TRANSITION_IDS.map((id) => {
         const transition = sceneTransitions[id]
         const state = stages[id]
@@ -222,56 +362,84 @@ export function BuildingScenes({
               top === id ? 'z-10' : 'z-0',
             )}
           >
+            {/* Reframe wrapper: moves the stage into the focus area without touching its zoom. */}
             <div
+              style={{ transform: stageReframe(id, state) }}
               className={cn(
-                'absolute top-1/2 left-1/2 aspect-video w-[max(100%,calc(100svh*16/9))] -translate-x-1/2 -translate-y-1/2 ease-out',
-                // Priming must apply instantly; every other change animates.
-                state === 'priming' ? 'transition-none' : 'transition-[scale] duration-1200',
+                'absolute inset-0 origin-top-left ease-out motion-reduce:transition-none',
+                state === 'priming' ? 'transition-none' : 'transition-transform duration-700',
               )}
-              style={{ transformOrigin: zoom.origin, scale: String(zoom.scale) }}
             >
-              <BackgroundVideo
-                ref={(element) => {
-                  videoRefs.current[id] = element
-                }}
-                webmSrc={transition.video.webm}
-                mp4Src={transition.video.mp4}
-                preload="auto"
-                onEnded={() => {
-                  if (playingRef.current === id) reveal(id)
-                }}
-              />
-              <img
-                src={transition.render.src}
-                alt={transition.render.alt}
-                style={renderStyle}
+              <div
+                ref={id === TRANSITION_IDS[0] ? stageRef : undefined}
                 className={cn(
-                  'absolute max-w-none transition-opacity duration-1200 ease-in-out',
-                  isRevealed ? 'opacity-100' : 'opacity-0',
+                  'absolute top-1/2 left-1/2 aspect-video w-[max(100%,calc(100svh*16/9))] -translate-x-1/2 -translate-y-1/2 ease-out',
+                  // Priming must apply instantly; every other change animates.
+                  state === 'priming' ? 'transition-none' : 'transition-[scale] duration-1200',
                 )}
-              />
-              {transition.nightRender && (
+                style={{ transformOrigin: zoom.origin, scale: String(zoom.scale) }}
+              >
+                <BackgroundVideo
+                  ref={(element) => {
+                    videoRefs.current[id] = element
+                  }}
+                  webmSrc={transition.video.webm}
+                  mp4Src={transition.video.mp4}
+                  preload="auto"
+                  onEnded={() => {
+                    if (playingRef.current === id) reveal(id)
+                  }}
+                />
                 <img
-                  src={transition.nightRender.src}
-                  alt={transition.nightRender.alt}
+                  src={transition.render.src}
+                  alt={transition.render.alt}
                   style={renderStyle}
                   className={cn(
-                    'absolute max-w-none transition-opacity duration-1000 ease-in-out',
-                    isRevealed && isNight ? 'opacity-100' : 'opacity-0',
+                    'absolute max-w-none transition-opacity duration-1200 ease-in-out',
+                    isRevealed ? 'opacity-100' : 'opacity-0',
                   )}
                 />
-              )}
-              {floorSelection && transition.to === 'front' && (
-                <FloorHotspots
-                  {...floorSelection}
-                  isVisible={isRevealed && top === id}
-                  style={renderStyle}
-                />
-              )}
+                {transition.nightRender && (
+                  <img
+                    src={transition.nightRender.src}
+                    alt={transition.nightRender.alt}
+                    style={renderStyle}
+                    className={cn(
+                      'absolute max-w-none transition-opacity duration-1000 ease-in-out',
+                      isRevealed && isNight ? 'opacity-100' : 'opacity-0',
+                    )}
+                  />
+                )}
+                {floorSelection && transition.to === 'front' && (
+                  <FloorHotspots
+                    {...floorSelection}
+                    isVisible={isRevealed && top === id}
+                    style={renderStyle}
+                  />
+                )}
+                {floorSelection && transition.to === 'aerial' && (
+                  <AerialHotspots
+                    {...floorSelection}
+                    isVisible={isRevealed && top === id}
+                    style={renderStyle}
+                  />
+                )}
+              </div>
             </div>
           </div>
         )
       })}
+
+      {vignetteArea && layout && (
+        <div
+          aria-hidden="true"
+          style={vignetteStyle(vignetteArea, layout)}
+          className={cn(
+            'pointer-events-none absolute inset-0 z-15 transition-opacity duration-700 ease-out',
+            isVignetteVisible ? 'opacity-100' : 'opacity-0',
+          )}
+        />
+      )}
 
       <CinematicBars isVisible={isCinematicPlaying} className="z-20" />
     </div>

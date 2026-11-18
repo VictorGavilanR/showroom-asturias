@@ -1,5 +1,7 @@
 import type { FloorNumber } from '@/entities/floor'
 
+import { subjectBoundsOf } from './reframe'
+
 /** Pixel size of the front render the polygons were traced on (day and night share the framing). */
 export const FRONT_RENDER_SIZE = { width: 2000, height: 1299 } as const
 
@@ -19,6 +21,12 @@ const floorPolygons: Record<FloorNumber, readonly Point[]> = {
   2: [[640, 723], [1135, 735], [1137, 723], [1509, 742], [1606, 722], [1606, 797], [1509, 835], [1137, 798], [1135, 811], [640, 773]],
   1: [[640, 773], [1135, 811], [1137, 798], [1509, 835], [1606, 797], [1605, 871], [1509, 928], [1136, 873], [1135, 887], [639, 823]],
 }
+
+/** Part of the front render that must stay in view when it is reframed (all floors). */
+export const FRONT_SUBJECT_BOUNDS = subjectBoundsOf(
+  Object.values(floorPolygons).flat(),
+  FRONT_RENDER_SIZE,
+)
 
 const toPoints = (polygon: readonly Point[]) => polygon.map(([x, y]) => `${x},${y}`).join(' ')
 

@@ -12,7 +12,11 @@ import { heroBuildingImage, logoImage } from '@/shared/assets/images'
 import { heroVideoMp4, heroVideoWebm } from '@/shared/assets/videos'
 import { cn } from '@/shared/lib/utils'
 import { BackgroundVideo, Button, FloatingHint } from '@/shared/ui'
-import { BuildingScenes, type BuildingScenesHandle } from '@/widgets/building-scenes'
+import {
+  BuildingScenes,
+  type BuildingScenesHandle,
+  type FocusArea,
+} from '@/widgets/building-scenes'
 import { FloorPanel } from '@/widgets/floor-panel'
 import { SideMenu } from '@/widgets/side-menu'
 
@@ -25,10 +29,30 @@ const LocationMap = lazy(() =>
 const controlsVisibility = (isHidden: boolean) =>
   cn('transition-opacity duration-500', isHidden && 'pointer-events-none opacity-0')
 
+/** Scenes whose render lets the user pick a floor. */
+const FLOOR_PICKER_SCENES: readonly SceneId[] = ['front', 'aerial']
+
 // Photo Sphere Viewer (three.js) is heavy: load the tour only when it is opened.
 const VirtualTour = lazy(() =>
   import('@/widgets/virtual-tour').then((module) => ({ default: module.VirtualTour })),
 )
+
+/** Same breakpoint as Tailwind's `md`, where the floor panel moves to the right side. */
+const MD_QUERY = '(min-width: 48rem)'
+/** Space kept clear below the top toolbar on mobile, in px (`top-20`, as on desktop). */
+const MOBILE_TOP_CLEARANCE = 80
+
+/**
+ * Viewport area left free by the open floor panel: from md up, left of the panel (its
+ * wrapper also spans the toolbar-free band); below md, above the floor strip and sheet.
+ */
+function measureFocusArea(panel: HTMLElement): FocusArea {
+  const rect = panel.getBoundingClientRect()
+  if (window.matchMedia(MD_QUERY).matches) {
+    return { left: 0, top: rect.top, right: rect.left, bottom: rect.bottom }
+  }
+  return { left: 0, top: MOBILE_TOP_CLEARANCE, right: window.innerWidth, bottom: rect.top }
+}
 
 export function HomePage() {
   const scenesRef = useRef<BuildingScenesHandle>(null)
@@ -40,14 +64,46 @@ export function HomePage() {
   const [isLocationOpen, setIsLocationOpen] = useState(false)
   const [selectedFloor, setSelectedFloor] = useState<FloorNumber | null>(null)
   const [hoveredFloor, setHoveredFloor] = useState<FloorNumber | null>(null)
+  // Lifted so the aerial roof and the floor panel share the same unit selection.
+  const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null)
+  const [hoveredUnitId, setHoveredUnitId] = useState<string | null>(null)
+  const [focusArea, setFocusArea] = useState<FocusArea | null>(null)
+
+  // Tracks the open panel's wrapper, so the building render moves into the free area.
+  const floorPanelRef = useCallback((element: HTMLDivElement | null) => {
+    if (!element) return
+    const measure = () => setFocusArea(measureFocusArea(element))
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    window.addEventListener('resize', measure)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', measure)
+      setFocusArea(null)
+    }
+  }, [])
+
+  /** Changes (or clears) the floor; unit selection never carries over to another floor. */
+  const selectFloor = (floor: FloorNumber | null) => {
+    if (floor === selectedFloor) return
+    setSelectedFloor(floor)
+    setSelectedUnitId(null)
+    setHoveredUnitId(null)
+  }
 
   const floorSelection = {
     selectedFloor,
     hoveredFloor,
-    onSelect: setSelectedFloor,
+    onSelect: selectFloor,
     onHover: setHoveredFloor,
   }
-  const isFloorPickerVisible = isSceneVisible && activeScene === 'front'
+  const unitSelection = {
+    selectedUnitId,
+    hoveredUnitId,
+    onSelectUnit: setSelectedUnitId,
+    onHoverUnit: setHoveredUnitId,
+  }
+  const isFloorPickerVisible = isSceneVisible && FLOOR_PICKER_SCENES.includes(activeScene)
 
   const [tour, setTour] = useState<{ context: string; typologyId: TypologyId } | null>(null)
 
@@ -170,7 +226,8 @@ export function HomePage() {
         isNight={isNight}
         onFirstReveal={handleFirstReveal}
         onCinematicChange={setIsCinematicPlaying}
-        floorSelection={floorSelection}
+        floorSelection={{ ...floorSelection, ...unitSelection }}
+        focusArea={focusArea}
       />
 
       {isFloorPickerVisible && (
@@ -193,6 +250,7 @@ export function HomePage() {
       {isFloorPickerVisible && selectedFloor && (
         // Below md: floor strip + bottom sheet. From md up: side panel left of the floor list.
         <div
+          ref={floorPanelRef}
           className={cn(
             'absolute inset-x-0 bottom-0 z-40 flex max-h-[calc(62svh+4rem)] flex-col gap-2 md:inset-x-auto md:top-20 md:right-[76px] md:bottom-24 md:max-h-none md:w-[380px]',
             controlsVisibility(isCinematicPlaying),
@@ -205,7 +263,11 @@ export function HomePage() {
           <FloorPanel
             key={selectedFloor}
             floor={selectedFloor}
-            onClose={() => setSelectedFloor(null)}
+            onClose={() => selectFloor(null)}
+            selectedUnitId={selectedUnitId}
+            onSelectedUnitChange={setSelectedUnitId}
+            hoveredUnitId={hoveredUnitId}
+            onHoveredUnitChange={setHoveredUnitId}
             onOpenTour={(unit) =>
               setTour({
                 context: `Depto ${unit.code} · Tipología ${unit.typology.id}`,
@@ -227,18 +289,28 @@ export function HomePage() {
           )}
           inert={isCinematicPlaying}
         >
-          <FloatingHint
-            icon={<Pointer />}
-            duration={9000}
-            className="delay-1500 fill-mode-backwards"
-          >
-            <span className="[@media(hover:hover)]:hidden">
-              Toca un piso del edificio para ver detalles
-            </span>
-            <span className="[@media(hover:none)]:hidden">
-              Pasa el cursor sobre el edificio para ver detalles
-            </span>
-          </FloatingHint>
+          {/* Remounted per scene, once its video ends, so each scene shows its own hint. */}
+          {!isCinematicPlaying && (
+            <FloatingHint
+              key={activeScene}
+              icon={<Pointer />}
+              duration={9000}
+              className="delay-1500 fill-mode-backwards"
+            >
+              {activeScene === 'aerial' ? (
+                'Elige un piso para ver sus departamentos'
+              ) : (
+                <>
+                  <span className="[@media(hover:hover)]:hidden">
+                    Toca un piso del edificio para ver detalles
+                  </span>
+                  <span className="[@media(hover:none)]:hidden">
+                    Pasa el cursor sobre el edificio para ver detalles
+                  </span>
+                </>
+              )}
+            </FloatingHint>
+          )}
           <SceneSwitcher
             activeScene={activeScene}
             onSceneChange={changeScene}
