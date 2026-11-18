@@ -1,0 +1,8 @@
+export { default as buildingAerialReturnVideoMp4 } from './building-aerial-return.mp4'
+export { default as buildingAerialReturnVideoWebm } from './building-aerial-return.webm'
+export { default as buildingAerialVideoMp4 } from './building-aerial.mp4'
+export { default as buildingAerialVideoWebm } from './building-aerial.webm'
+export { default as buildingEntryVideoMp4 } from './building-entry.mp4'
+export { default as buildingEntryVideoWebm } from './building-entry.webm'
+export { default as heroVideoMp4 } from './hero.mp4'
+export { default as heroVideoWebm } from './hero.webm'

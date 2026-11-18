@@ -1,0 +1,161 @@
+import { useMemo, useState } from 'react'
+import { X } from 'lucide-react'
+
+import { type FloorNumber, floorLabel } from '@/entities/floor'
+import {
+  formatAvailable,
+  getFloorPlan,
+  IS_AVAILABILITY_DEMO,
+  type Unit,
+  unitStatusDotClass,
+  unitStatusLabel,
+  type UnitStatus,
+} from '@/entities/unit'
+import { cn } from '@/shared/lib/utils'
+import { Button } from '@/shared/ui'
+
+import { FloorPlate } from './FloorPlate'
+import { UnitDetail } from './UnitDetail'
+import { UnitList } from './UnitList'
+
+type BedroomFilter = 'all' | 2 | 3
+
+const bedroomFilters: { id: BedroomFilter; label: string }[] = [
+  { id: 'all', label: 'Todos' },
+  { id: 2, label: '2 dorm.' },
+  { id: 3, label: '3 dorm.' },
+]
+
+const statuses: UnitStatus[] = ['available', 'reserved', 'sold']
+
+type FloorPanelProps = {
+  floor: FloorNumber
+  onClose: () => void
+  onOpenTour?: (unit: Unit) => void
+  className?: string
+}
+
+/**
+ * Floor detail: interactive plate, bedroom filter and unit list, synced on hover.
+ * Selecting a unit opens its detail in place. Mount it with `key={floor}` so the
+ * view resets when the floor changes.
+ */
+export function FloorPanel({ floor, onClose, onOpenTour, className }: FloorPanelProps) {
+  const plan = getFloorPlan(floor)
+  const [bedroomFilter, setBedroomFilter] = useState<BedroomFilter>('all')
+  const [hoveredUnitId, setHoveredUnitId] = useState<string | null>(null)
+  const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null)
+
+  const matchesFilter = (unit: Unit) =>
+    bedroomFilter === 'all' || unit.typology.bedrooms === bedroomFilter
+
+  const visibleUnits = useMemo(
+    () =>
+      plan.units.filter(
+        (unit) => bedroomFilter === 'all' || unit.typology.bedrooms === bedroomFilter,
+      ),
+    [plan, bedroomFilter],
+  )
+  const availableCount = plan.units.filter((unit) => unit.status === 'available').length
+  const selectedUnit = plan.units.find((unit) => unit.id === selectedUnitId) ?? null
+
+  return (
+    <section
+      aria-label={`Planta del ${floorLabel(floor)}`}
+      className={cn(
+        'glass glass-strong flex flex-col overflow-hidden rounded-2xl animate-in duration-500 fade-in slide-in-from-right-4',
+        className,
+      )}
+    >
+      <header className="flex items-start justify-between gap-3 border-b border-white/60 px-5 pt-5 pb-4">
+        <div>
+          <p className="text-caption font-semibold tracking-[0.14em] text-muted-foreground uppercase">
+            Planta
+          </p>
+          <h2 className="font-heading text-2xl font-bold">{floorLabel(floor)}</h2>
+          <p className="text-body-sm text-muted-foreground">
+            <span className="font-semibold text-foreground">{formatAvailable(availableCount)}</span>{' '}
+            de {plan.units.length} departamentos
+          </p>
+        </div>
+        <Button
+          variant="ghost"
+          size="icon-lg"
+          onClick={onClose}
+          aria-label="Cerrar planta"
+          title="Cerrar planta"
+          className="-mt-1 -mr-2 hover:bg-white/60"
+        >
+          <X />
+        </Button>
+      </header>
+
+      <div className="scrollbar-thin flex-1 overflow-y-auto px-5 py-4">
+        {selectedUnit ? (
+          <UnitDetail
+            unit={selectedUnit}
+            onBack={() => setSelectedUnitId(null)}
+            onOpenTour={onOpenTour}
+          />
+        ) : (
+          <div className="flex flex-col gap-4 animate-in duration-300 fade-in">
+            <div role="radiogroup" aria-label="Filtrar por dormitorios" className="flex gap-1 rounded-full bg-white/50 p-1 ring-1 ring-border">
+              {bedroomFilters.map(({ id, label }) => {
+                const isActive = bedroomFilter === id
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    role="radio"
+                    aria-checked={isActive}
+                    onClick={() => setBedroomFilter(id)}
+                    className={cn(
+                      'h-8 flex-1 rounded-full text-sm font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                      isActive ? 'bg-primary text-primary-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    {label}
+                  </button>
+                )
+              })}
+            </div>
+
+            <div className="rounded-xl bg-white/75 p-3 ring-1 ring-border">
+              <FloorPlate
+                plan={plan}
+                isUnitDimmed={(unit) => !matchesFilter(unit)}
+                hoveredUnitId={hoveredUnitId}
+                onHoverUnit={setHoveredUnitId}
+                onSelectUnit={setSelectedUnitId}
+              />
+              <ul className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1" aria-label="Leyenda">
+                {statuses.map((status) => (
+                  <li key={status} className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <span aria-hidden="true" className={cn('size-2.5 rounded-full', unitStatusDotClass[status])} />
+                    {unitStatusLabel[status]}
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <p className="text-caption -mb-2 font-semibold tracking-[0.14em] text-muted-foreground uppercase">
+              Departamentos
+            </p>
+            <UnitList
+              units={visibleUnits}
+              hoveredUnitId={hoveredUnitId}
+              onHoverUnit={setHoveredUnitId}
+              onSelectUnit={setSelectedUnitId}
+            />
+
+            {IS_AVAILABILITY_DEMO && (
+              <p className="text-caption text-center text-muted-foreground">
+                Disponibilidad referencial, sujeta a confirmación.
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}
