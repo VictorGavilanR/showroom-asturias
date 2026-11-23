@@ -59,7 +59,7 @@ type FloorPanelProps = {
  * view resets when the floor changes.
  *
  * Clicking outside closes it, except on elements marked with `data-floor-panel-safe`
- * (floor list, building floors) and inside dialogs opened from it.
+ * (floor list, building floors), inside dialogs, and while any dialog is open.
  */
 export function FloorPanel({
   floor,
@@ -93,6 +93,8 @@ export function FloorPanel({
       if (!(target instanceof Element)) return
       if (panelRef.current?.contains(target)) return
       if (target.closest('[data-floor-panel-safe], [role="dialog"]')) return
+      // While a modal is open, outside clicks belong to it (e.g. its overlay closes it).
+      if (document.querySelector('[role="dialog"][data-state="open"]')) return
       onCloseRef.current()
     }
     document.addEventListener('pointerdown', handlePointerDown)

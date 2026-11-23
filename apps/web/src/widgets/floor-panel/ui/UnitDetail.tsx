@@ -8,24 +8,13 @@ import {
   type Unit,
   UnitStatusBadge,
 } from '@/entities/unit'
-import { contactChannels } from '@/shared/config'
+import { ContactSalesDialog } from '@/features/contact-sales'
 import { Button } from '@/shared/ui'
 
 type UnitDetailProps = {
   unit: Unit
   onBack: () => void
   onOpenTour?: (unit: Unit) => void
-}
-
-function contactHref(unit: Unit): string | null {
-  const message = `Hola, me interesa el departamento ${unit.code} (tipología ${unit.typology.id}) de Asturias 3.`
-  if (contactChannels.whatsappNumber) {
-    return `https://wa.me/${contactChannels.whatsappNumber}?text=${encodeURIComponent(message)}`
-  }
-  if (contactChannels.email) {
-    return `mailto:${contactChannels.email}?subject=${encodeURIComponent(`Depto ${unit.code}`)}&body=${encodeURIComponent(message)}`
-  }
-  return null
 }
 
 function Stat({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
@@ -44,7 +33,6 @@ function Stat({ icon, label, value }: { icon: ReactNode; label: string; value: s
 
 export function UnitDetail({ unit, onBack, onOpenTour }: UnitDetailProps) {
   const { typology } = unit
-  const href = contactHref(unit)
   const isSold = unit.status === 'sold'
 
   return (
@@ -75,6 +63,22 @@ export function UnitDetail({ unit, onBack, onOpenTour }: UnitDetailProps) {
         </Button>
       )}
 
+      {isSold ? (
+        <Button variant="outline" size="lg" disabled className="h-12 font-semibold">
+          Departamento vendido
+        </Button>
+      ) : (
+        <ContactSalesDialog
+          unit={unit}
+          trigger={
+            <Button variant="outline" size="lg" className="h-12 gap-2 bg-white/70 font-semibold">
+              <MessageCircle className="size-5" />
+              Cotizar este departamento
+            </Button>
+          }
+        />
+      )}
+
       <figure className="overflow-hidden rounded-xl bg-white ring-1 ring-border">
         <img
           src={typology.planImage}
@@ -94,15 +98,6 @@ export function UnitDetail({ unit, onBack, onOpenTour }: UnitDetailProps) {
         <span className="text-sm">Superficie total</span>
         <span className="font-heading text-lg font-bold">{formatArea(typology.totalAreaM2)}</span>
       </div>
-
-      {href && !isSold && (
-        <Button asChild variant="outline" size="lg" className="h-12 gap-2 font-semibold">
-          <a href={href} target="_blank" rel="noopener noreferrer">
-            <MessageCircle className="size-5" />
-            Consultar por este departamento
-          </a>
-        </Button>
-      )}
 
       <p className="text-caption text-muted-foreground">
         Superficies aproximadas. Imágenes referenciales.
