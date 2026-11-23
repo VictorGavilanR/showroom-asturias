@@ -32,6 +32,8 @@ import {
   type ScenesLayout,
 } from '../model/reframe'
 import {
+  type NightDirection,
+  nightVideos,
   type SceneTransition,
   type StageZoom,
   sceneTransitions,
@@ -41,6 +43,18 @@ import {
 
 /** Duration of the render crossfade and stage zoom, which start once the video has fully ended. */
 const CROSSFADE_MS = 1200
+
+/** Fade between the day/night timelapse and the renders once the clip ends. */
+const NIGHT_FADE_MS = 1000
+
+/**
+ * Day/night timelapse over the front render:
+ * - `playing`: the clip runs; the night render stays hidden.
+ * - `settling`: the clip ended and is crossfading into the target render.
+ */
+type NightTransition = { direction: NightDirection; phase: 'playing' | 'settling' }
+
+const NIGHT_DIRECTIONS = Object.keys(nightVideos) as NightDirection[]
 
 const TRANSITION_IDS = Object.keys(sceneTransitions) as TransitionId[]
 
@@ -162,6 +176,11 @@ export type BuildingScenesHandle = {
   goTo: (scene: SceneId) => void
   /** Skips any video and shows the front render right away. */
   skipToFront: () => void
+  /**
+   * Plays the day/night timelapse on the front render towards `isNight` (reversed for day).
+   * Set the `isNight` prop at the same time; the renders follow once the clip ends.
+   */
+  playNightTransition: (isNight: boolean) => void
 }
 
 type BuildingScenesProps = {
@@ -173,6 +192,8 @@ type BuildingScenesProps = {
   onFirstReveal?: () => void
   /** Called when a cinematic video starts (true) or ends (false). */
   onCinematicChange?: (isPlaying: boolean) => void
+  /** Called when the day/night timelapse starts (true) and once it has fully settled (false). */
+  onNightTransitionChange?: (isPlaying: boolean) => void
   /**
    * Floor selection shown as clickable areas on the front render. On the aerial render
    * the selected floor's units are shown, synced with the optional unit selection.
@@ -203,6 +224,7 @@ export function BuildingScenes({
   isNight,
   onFirstReveal,
   onCinematicChange,
+  onNightTransitionChange,
   floorSelection,
   focusArea = null,
   idleFocusAreas,
@@ -215,7 +237,11 @@ export function BuildingScenes({
   const hasStartedRef = useRef(false)
   const hasRevealedRef = useRef(false)
   const hideTimeoutRef = useRef<number | undefined>(undefined)
-  const callbacksRef = useRef({ onFirstReveal, onCinematicChange })
+  const callbacksRef = useRef({ onFirstReveal, onCinematicChange, onNightTransitionChange })
+  const nightVideoRefs = useRef<Partial<Record<NightDirection, HTMLVideoElement | null>>>({})
+  const nightDirectionRef = useRef<NightDirection | null>(null)
+  const nightTimeoutRef = useRef<number | undefined>(undefined)
+  const [nightTransition, setNightTransition] = useState<NightTransition | null>(null)
 
   const [stages, setStages] = useState(initialStages)
   const [top, setTop] = useState<TransitionId>('intro')
@@ -254,10 +280,57 @@ export function BuildingScenes({
   }, [])
 
   useEffect(() => {
-    callbacksRef.current = { onFirstReveal, onCinematicChange }
-  }, [onFirstReveal, onCinematicChange])
+    callbacksRef.current = { onFirstReveal, onCinematicChange, onNightTransitionChange }
+  }, [onFirstReveal, onCinematicChange, onNightTransitionChange])
 
-  useEffect(() => () => window.clearTimeout(hideTimeoutRef.current), [])
+  useEffect(
+    () => () => {
+      window.clearTimeout(hideTimeoutRef.current)
+      window.clearTimeout(nightTimeoutRef.current)
+    },
+    [],
+  )
+
+  /** Stops the day/night timelapse at once, e.g. when the scene changes. */
+  const cancelNightTransition = useCallback(() => {
+    window.clearTimeout(nightTimeoutRef.current)
+    for (const direction of NIGHT_DIRECTIONS) nightVideoRefs.current[direction]?.pause()
+    if (nightDirectionRef.current === null) return
+    nightDirectionRef.current = null
+    setNightTransition(null)
+    callbacksRef.current.onNightTransitionChange?.(false)
+  }, [])
+
+  /** Crossfades from the ended clip into the target render, then releases the controls. */
+  const settleNightTransition = useCallback((direction: NightDirection) => {
+    if (nightDirectionRef.current !== direction) return
+    setNightTransition({ direction, phase: 'settling' })
+    window.clearTimeout(nightTimeoutRef.current)
+    nightTimeoutRef.current = window.setTimeout(() => {
+      nightDirectionRef.current = null
+      setNightTransition(null)
+      callbacksRef.current.onNightTransitionChange?.(false)
+    }, NIGHT_FADE_MS + 100)
+  }, [])
+
+  const playNightTransition = useCallback(
+    (isNight: boolean) => {
+      const direction: NightDirection = isNight ? 'to-night' : 'to-day'
+      const video = nightVideoRefs.current[direction]
+      // Without the clip (front render not shown yet), the renders just crossfade.
+      if (!video) return
+      window.clearTimeout(nightTimeoutRef.current)
+      nightDirectionRef.current = direction
+      video.currentTime = 0
+      setNightTransition({ direction, phase: 'playing' })
+      callbacksRef.current.onNightTransitionChange?.(true)
+      video.play().catch((error: unknown) => {
+        console.warn(`Night video "${direction}" could not start.`, error)
+        settleNightTransition(direction)
+      })
+    },
+    [settleNightTransition],
+  )
 
   const reveal = useCallback((id: TransitionId) => {
     if (playingRef.current === id) playingRef.current = null
@@ -303,6 +376,7 @@ export function BuildingScenes({
 
   const play = useCallback(
     (id: TransitionId, withVideo: boolean) => {
+      cancelNightTransition()
       setPreviousTop(topRef.current)
       topRef.current = id
       setTop(id)
@@ -331,7 +405,7 @@ export function BuildingScenes({
         reveal(id)
       })
     },
-    [reveal],
+    [reveal, cancelNightTransition],
   )
 
   useImperativeHandle(
@@ -350,13 +424,17 @@ export function BuildingScenes({
         hasStartedRef.current = true
         for (const stageId of TRANSITION_IDS) videoRefs.current[stageId]?.pause()
         playingRef.current = null
+        cancelNightTransition()
         if (sceneTransitions[topRef.current].to === 'front' && stages[topRef.current] === 'revealed')
           return
         play('intro', false)
       },
+      playNightTransition,
     }),
-    [play, stages],
+    [play, stages, cancelNightTransition, playNightTransition],
   )
+
+  const isNightClipPlaying = nightTransition?.phase === 'playing'
 
   const isCinematicPlaying = TRANSITION_IDS.some(
     (id) => stages[id] === 'playing' || stages[id] === 'priming',
@@ -494,6 +572,39 @@ export function BuildingScenes({
                           isRevealed ? 'opacity-100' : 'opacity-0',
                         )}
                       />
+                      {/* Day/night timelapse, only on the top front stage. Fades in over
+                          the day render (its clip has no cars) and hides at once under the
+                          night render; the reversed clip appears at once and fades out. */}
+                      {transition.nightRender &&
+                        top === id &&
+                        NIGHT_DIRECTIONS.map((direction) => {
+                          const isToNight = direction === 'to-night'
+                          const isVisible =
+                            nightTransition?.direction === direction &&
+                            (isToNight || nightTransition.phase === 'playing')
+                          // to-night fades in and cuts out; to-day cuts in and fades out.
+                          const fadeClass = isToNight ? 'duration-500' : 'duration-1000'
+                          return (
+                            <BackgroundVideo
+                              key={direction}
+                              ref={(element) => {
+                                nightVideoRefs.current[direction] = element
+                              }}
+                              webmSrc={nightVideos[direction].webm}
+                              mp4Src={nightVideos[direction].mp4}
+                              preload="auto"
+                              onEnded={() => settleNightTransition(direction)}
+                              style={{ ...renderStyle, aspectRatio: renderAspect.front }}
+                              className={cn(
+                                'inset-auto h-auto max-w-none ease-in-out',
+                                isVisible ? 'opacity-100' : 'opacity-0',
+                                isVisible === isToNight
+                                  ? cn('transition-opacity', fadeClass)
+                                  : 'transition-none',
+                              )}
+                            />
+                          )
+                        })}
                       {transition.nightRender && (
                         <img
                           src={transition.nightRender.src}
@@ -501,7 +612,7 @@ export function BuildingScenes({
                           style={renderStyle}
                           className={cn(
                             'absolute max-w-none transition-opacity duration-1000 ease-in-out',
-                            isRevealed && isNight ? 'opacity-100' : 'opacity-0',
+                            isRevealed && isNight && !isNightClipPlaying ? 'opacity-100' : 'opacity-0',
                           )}
                         />
                       )}

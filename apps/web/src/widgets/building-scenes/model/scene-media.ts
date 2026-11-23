@@ -11,6 +11,10 @@ import {
   buildingAerialVideoWebm,
   buildingEntryVideoMp4,
   buildingEntryVideoWebm,
+  buildingNightReturnVideoMp4,
+  buildingNightReturnVideoWebm,
+  buildingNightVideoMp4,
+  buildingNightVideoWebm,
 } from '@/shared/assets/videos'
 
 /** Render position inside the 16:9 stage, in % of the stage, aligned with the video's last frame. */
@@ -69,8 +73,9 @@ export const sceneTransitions: Record<TransitionId, SceneTransition> = {
     video: { webm: buildingEntryVideoWebm, mp4: buildingEntryVideoMp4 },
     render: frontRender,
     nightRender: frontNightRender,
-    box: { top: -8.61, left: -0.47, width: 94.53 },
-    zoom: { scale: 1.065, origin: '0% 50%' },
+    box: { top: -1.25, left: 0, width: 93.13 },
+    // Shows the render exactly where the previous intro did, so the aerial zooms still match.
+    zoom: { scale: 1.08101, origin: '6.18% 136.63%' },
   },
   'to-aerial': {
     to: 'aerial',
@@ -89,6 +94,17 @@ export const sceneTransitions: Record<TransitionId, SceneTransition> = {
     zoom: FRONT_FROM_AERIAL_VIDEO_ZOOM,
     startZoom: AERIAL_REVEAL_ZOOM,
   },
+}
+
+export type NightDirection = 'to-night' | 'to-day'
+
+/**
+ * Day/night timelapse played over the front render. Its frames match the render box
+ * exactly, so it is placed with the same `box` as the render. `to-day` is the reversed clip.
+ */
+export const nightVideos: Record<NightDirection, { webm: string; mp4: string }> = {
+  'to-night': { webm: buildingNightVideoWebm, mp4: buildingNightVideoMp4 },
+  'to-day': { webm: buildingNightReturnVideoWebm, mp4: buildingNightReturnVideoMp4 },
 }
 
 /** Transition used to switch into each scene after the intro. */
