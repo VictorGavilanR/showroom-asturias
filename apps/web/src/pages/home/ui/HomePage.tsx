@@ -105,6 +105,7 @@ export function HomePage() {
   const [isSceneVisible, setIsSceneVisible] = useState(false)
   const [isCinematicPlaying, setIsCinematicPlaying] = useState(false)
   const [isNight, setIsNight] = useState(false)
+  const [isNightTransitioning, setIsNightTransitioning] = useState(false)
   const [activeScene, setActiveScene] = useState<SceneId>('front')
   const [isLocationOpen, setIsLocationOpen] = useState(false)
   const [selectedFloor, setSelectedFloor] = useState<FloorNumber | null>(null)
@@ -183,7 +184,15 @@ export function HomePage() {
     scenesRef.current?.start()
   }
 
+  const toggleNight = () => {
+    const next = !isNight
+    setIsNight(next)
+    scenesRef.current?.playNightTransition(next)
+  }
+
   const changeScene = (scene: SceneId) => {
+    // Wait for the day/night timelapse, so two videos never overlap.
+    if (isNightTransitioning) return
     // Only the front scene has a night render.
     if (scene !== 'front') setIsNight(false)
     setActiveScene(scene)
@@ -214,7 +223,8 @@ export function HomePage() {
         {isSceneVisible && activeScene === 'front' && (
           <NightModeToggle
             isNight={isNight}
-            onToggle={() => setIsNight((current) => !current)}
+            onToggle={toggleNight}
+            disabled={isNightTransitioning}
             className="animate-in fade-in [--tw-animation-duration:500ms]"
           />
         )}
@@ -285,6 +295,7 @@ export function HomePage() {
         isNight={isNight}
         onFirstReveal={handleFirstReveal}
         onCinematicChange={setIsCinematicPlaying}
+        onNightTransitionChange={setIsNightTransitioning}
         floorSelection={{ ...floorSelection, ...unitSelection }}
         focusArea={focusArea}
         idleFocusAreas={{ aerial: aerialFitArea }}
@@ -394,7 +405,10 @@ export function HomePage() {
           <SceneSwitcher
             activeScene={activeScene}
             onSceneChange={changeScene}
-            className="animate-in fade-in delay-1000 fill-mode-backwards duration-500"
+            className={cn(
+              'animate-in fade-in delay-1000 fill-mode-backwards duration-500 transition-opacity',
+              isNightTransitioning && 'pointer-events-none opacity-60',
+            )}
           />
         </div>
       )}
